@@ -76,24 +76,18 @@ and a booking still saves.
 | `Type` | Select | `Booking` / `Blocked` |
 | `Source` | Select | `Website` / `WhatsApp` / `Manual` |
 | `Terms accepted` | Date | **time on**, proof the guest accepted the advance terms |
-| `Price per guest` | Number | the adult price per night, typed beside the guest's name on the dashboard |
-| `Total amount` | Number | the full price for the stay, worked out when you enter the price per guest |
-| `Balance` | Number | `Total amount` minus the advance; set to `0` when you mark the booking Fully Paid |
-| `Lunches` | Number | lunch days requested on the form |
-| `Children under 5` | Number | under-5s, free and not counted towards the advance |
+| `Total amount` | Number | the full price for the stay, before any discount |
+| `Discount` | Number | a **rupee amount**, typed beside the guest's name on the dashboard. It is deducted from `Total amount` and cannot be more than it |
 
-Prices change by date, so the website does not quote a per-head rate. The guest
-pays the advance shown at booking. When you type the adult price per guest per
-night on the dashboard, the Worker works out:
+`Discount` is the rupee amount to deduct, not a percentage. The dashboard shows
+the amount, and the guest's balance is `Total amount` minus `Discount` minus the
+advance. On the first save the Worker tries to add the `Discount` column itself;
+if Notion does not allow that, add a number column named `Discount` by hand and
+it will be used from then on.
 
-- `Total amount` = (adults × price + children 5–10 × price ÷ 2) × nights,
-  plus lunches × `LUNCH_PRICE` × paying heads.
-- `Balance` = `Total amount` minus the advance.
-
-Marking one or more bookings **Fully Paid** sets their `Balance` to `0`. On the
-first save the Worker tries to add these columns itself; if Notion does not
-allow that, add Number columns with these names by hand and they will be used
-from then on.
+Earlier versions of the dashboard saved a percentage in this column. If any old
+rows still hold a small number such as `10`, clear it and type the rupee amount
+instead, or the guest will be shown a ₹10 discount.
 
 There is no `Nights` column: the Worker works the nights out from the two dates.
 
@@ -195,7 +189,6 @@ every guest who reaches the payment step.
    | `TENT_CAPACITY` | Text | `2` |
    | `ADVANCE_SINGLE` | Text | `1000`, advance for one guest |
    | `ADVANCE_GROUP` | Text | `2000`, advance for two or more guests |
-   | `LUNCH_PRICE` | Text | `250` per person for each lunch day (optional, defaults to 250) |
    | `CHANGE_CUTOFF_HOURS` | Text | `48` (optional) |
 
 5. **Deploy** again after adding the variables.
@@ -332,9 +325,7 @@ What it shows:
 | Tents tonight | tents blocked tonight out of 11, and how many are free |
 | Guests tonight | paying guests plus under-10s currently booked in |
 | Arriving / Leaving today | today's movements, each with a one-tap WhatsApp link |
-| Advance received | money you have marked `Confirmed` or `Fully Paid` |
-| Price per guest | type the adult price per night under a guest's name; the total and balance are calculated and saved to Notion |
-| Fully Paid | tick one or more bookings under Next 30 days, then **Mark Fully Paid** to set their balance to zero |
+| Advance received | money you have marked `Confirmed` |
 | Waiting for you | money sitting in `Payment review`, plus unpaid forms |
 | Occupancy | seven months, nights sold ÷ (11 tents × nights in month) |
 | Next 30 days | every booking with **Confirm** and **Cancel** buttons |
@@ -420,17 +411,13 @@ before announcing it.
   group still pays ₹2,000. Children under 5 are free and do not count, so one
   adult with an infant still pays ₹1,000. Eleven tents, two guests each; a solo
   guest still takes a whole tent, so three people book two tents.
-- The per-head price changes by date, so the website shows only the advance.
-  You enter the adult price per guest per night in the dashboard. The Worker
-  then fills `Total amount` and `Balance` in Notion. Children 5 to 10 pay half;
-  under-5s are free.
+  Under-10s are free, share your tent, and are only declared.
 - The guest ticks a box that accepts the advance terms, and the time is stored in
   Notion (`Terms accepted`).
 - Transferable: moving the dates from the private link carries the advance over
   (as often as they like before the 48-hour cutoff).
 - It is **adjusted against the final bill**; the balance is collected at the
-  property. Nothing on the site charges more than the advance shown, and the
-  guest sees the final price on WhatsApp before the stay.
+  property. Nothing on the site charges more than the advance shown.
 - Refunds are manual and entirely your call. The site promises none.
 
 ---

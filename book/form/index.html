@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=6">
+<link rel="stylesheet" href="../../assets/book.css?v=4">
 </head>
 <body>
 
@@ -48,17 +48,15 @@
   </div>
 
   <section class="inclusions" aria-labelledby="inclusions-title">
-    <p class="inclusions__price" id="inclusions-price" hidden><span class="inclusions__amount">₹1,850</span> <span class="inclusions__per">per person, per night</span></p>
-    <p class="inclusions__note inclusions__note--lead" id="inclusions-lead">Choose whether you're booking a regular stay or attending an event below.</p>
+    <p class="inclusions__price"><span class="inclusions__amount">₹1,850</span> <span class="inclusions__per">per person, per night</span></p>
     <h2 class="inclusions__title" id="inclusions-title">Everything below is included</h2>
     <ul class="inclusions__list">
-      <li>A-frame tent with bedding</li>
-      <li>Home-style dinner and breakfast</li>
-      <li>Shared washrooms</li>
-      <li>Garden and terrace</li>
-      <li>Evening campfire</li>
+      <li>A-frame tent for the night</li>
+      <li>Dinner and breakfast</li>
+      <li>Guided trekking</li>
+      <li>Campfire</li>
     </ul>
-    <p class="inclusions__note">Optional lunch is ₹250 per person. Children aged 5 to 10 pay half the adult rate; under 5 is free.</p>
+    <p class="inclusions__note">Optional lunch: ₹250 per person, added below if you want it. Children aged 5 to 10 pay half (₹925). Under 5 is free. Your advance comes off the bill, and you pay the rest at the camp.</p>
   </section>
 
   <form class="book__layout" id="booking-form" data-step="1" novalidate>
@@ -66,7 +64,7 @@
     <!-- ============ PROGRESS ============ -->
     <nav class="book__main wz-progress" aria-label="Booking steps">
       <ol class="wz-progress__list">
-        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Your visit</span></li>
+        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Nights</span></li>
         <li class="wz-progress__item" data-step="2"><span class="wz-progress__num">2</span><span class="wz-progress__label">Guests &amp; details</span></li>
         <li class="wz-progress__item" data-step="3"><span class="wz-progress__num">3</span><span class="wz-progress__label">ID proof</span></li>
         <li class="wz-progress__item" data-step="4"><span class="wz-progress__num">4</span><span class="wz-progress__label">Notes &amp; reserve</span></li>
@@ -77,34 +75,9 @@
     <section class="book__main wz-step" data-step="1" id="step-dates" aria-labelledby="step-dates-title">
       <div class="step__head">
         <span class="step__num" aria-hidden="true">01</span>
-        <h2 class="h2" id="step-dates-title">Your visit</h2>
+        <h2 class="h2" id="step-dates-title">Choose your nights</h2>
       </div>
 
-      <fieldset class="visit" id="visit-type">
-        <legend class="fieldset-legend">What are you booking for?</legend>
-        <div class="visit__grid">
-          <label class="visit__card">
-            <input type="radio" name="visitType" value="regular" required>
-            <span class="visit__body">
-              <span class="visit__title">A regular stay</span>
-              <span class="visit__text">₹1,850 per person, per night. Children 5 to 10 pay half, under 5 is free.</span>
-            </span>
-          </label>
-          <label class="visit__card">
-            <input type="radio" name="visitType" value="event" required>
-            <span class="visit__body">
-              <span class="visit__title">An event at EKA Forest</span>
-              <span class="visit__text">Event rates are confirmed on WhatsApp.</span>
-            </span>
-          </label>
-        </div>
-      </fieldset>
-      <p class="visit__hint" id="visit-hint">Choose one to see the calendar.</p>
-      <noscript>
-        <p class="book__note">The calendar needs JavaScript. You can still <a href="https://wa.me/917012293538?text=Hi%20EKA%20Forest%2C%20I%27d%20like%20to%20book%20a%20stay." target="_blank" rel="noopener">book on WhatsApp</a>.</p>
-      </noscript>
-
-      <div id="nights-fields" hidden>
       <p class="book__capacity" id="capacity-note" aria-live="polite"></p>
 
       <h3 class="wz-sub">Pick your nights</h3>
@@ -142,11 +115,13 @@
         <a data-wa-link href="#" target="_blank" rel="noopener">Message us on WhatsApp</a> and we'll check the dates for you.
       </p>
 
-      </div>
+      <noscript>
+        <p class="book__note">The calendar needs JavaScript. You can still <a href="https://wa.me/917012293538?text=Hi%20EKA%20Forest%2C%20I%27d%20like%20to%20book%20a%20stay." target="_blank" rel="noopener">book on WhatsApp</a>.</p>
+      </noscript>
 
       <div class="wz-nav">
         <span></span>
-        <button class="btn wz-next" type="button" data-next disabled>Next: guests &amp; details</button>
+        <button class="btn wz-next" type="button" data-next>Next: guests &amp; details</button>
       </div>
     </section>
 
@@ -176,7 +151,7 @@
             <option value="5">5</option>
             <option value="6">6</option>
           </select>
-          <p class="field__hint">Half the adult rate for the night.</p>
+          <p class="field__hint">Half price, ₹925 per night.</p>
         </div>
         <div class="field">
           <label for="infants">Children under 5</label>
@@ -232,7 +207,7 @@
           <option value="9">9</option>
           <option value="10">10</option>
         </select>
-        <p class="field__hint">₹250 per person for each lunch, up to one a night. Dinner, breakfast and the evening campfire are included.</p>
+        <p class="field__hint">₹250 per person for each lunch, up to one a night. Dinner, breakfast, trekking and campfire are already included in the ₹1,850 per head per night.</p>
       </div>
 
       <div class="wz-nav">
@@ -301,14 +276,14 @@
           <div><dt>Nights</dt><dd id="sum-nights"></dd></div>
           <div><dt>Guests</dt><dd id="sum-guests">2 adults</dd></div>
           <div><dt>A-frame tents</dt><dd id="sum-tents"></dd></div>
-          <div><dt>Lunch</dt><dd id="sum-lunch"></dd></div>
         </dl>
 
         <dl class="summary__list">
-          <div data-regular-only hidden><dt>Stay</dt><dd id="sum-stay"></dd></div>
-          <div data-regular-only hidden><dt>Total</dt><dd id="sum-total"></dd></div>
+          <div><dt>Stay</dt><dd id="sum-stay"></dd></div>
+          <div><dt>Lunch</dt><dd id="sum-lunch"></dd></div>
+          <div><dt>Total</dt><dd id="sum-total"></dd></div>
           <div><dt>Advance now</dt><dd id="sum-advance"></dd></div>
-          <div><dt>Balance</dt><dd id="sum-balance">Choose a booking type</dd></div>
+          <div hidden><dt>Balance at EKA Forest</dt><dd id="sum-balance"></dd></div>
         </dl>
 
         <div class="summary__pay">
@@ -316,13 +291,13 @@
             <span class="summary__amount-label">Advance due now</span>
             <span class="summary__amount-value" id="advance-due">–</span>
           </div>
-          <p class="summary__fine">A fixed ₹1,000 for one guest, ₹2,000 for two or more. Under-5s are free and don't change it. It moves with your dates if plans change.</p>
+          <p class="summary__fine">A fixed ₹1,000 for one guest, ₹2,000 for two or more. Under-5s are free and don't change it. It comes off your final bill, and moves with your dates if plans change.</p>
         </div>
 
         <div class="wz-final">
           <label class="terms" for="terms">
             <input type="checkbox" id="terms" name="terms" required>
-            <span>I understand the advance is paid by UPI with the screenshot, and that the balance is settled at EKA Forest.</span>
+            <span>I understand the advance (₹1,000 for one guest, ₹2,000 for two or more) is paid by UPI with the screenshot, and that the balance is paid at EKA Forest.</span>
           </label>
           <p class="field__err" data-err-for="terms"></p>
 
@@ -340,7 +315,7 @@
       </div>
 
       <p class="summary__policy">
-        <strong>How it works.</strong> Fill the form, pay the advance by UPI and upload the screenshot, that is what blocks your dates. We check the credit by hand and confirm on WhatsApp, usually within a few hours. The advance moves with your dates up to 48 hours before check-in, and is not refunded if you cancel.
+        <strong>How it works.</strong> Fill the form, pay the advance (₹1,000 for one guest, ₹2,000 for two or more) by UPI and upload the screenshot, that is what blocks your dates. We check the credit by hand and confirm on WhatsApp, usually within a few hours. The advance comes off your final bill, moves with your dates up to 48 hours before check-in, and is not refunded if you cancel.
       </p>
     </aside>
 
@@ -368,7 +343,7 @@
       <div class="faq__col">
         <details>
           <summary>How does the advance work?</summary>
-          <p>The advance is ₹1,000 for one guest and ₹2,000 for two or more, whatever the group size beyond that. Children under 5 are free and don't count towards it. You reserve your nights, pay by UPI (scan the QR or use the ID), and upload the screenshot; we check it by hand and confirm on WhatsApp.</p>
+          <p>The advance is ₹1,000 for one guest and ₹2,000 for two or more, whatever the group size beyond that. Children under 5 are free and don't count towards it. You reserve your nights, pay by UPI (scan the QR or use the ID), and upload the screenshot; we check it and confirm on WhatsApp. It comes off your final bill, which you settle at EKA Forest.</p>
         </details>
         <details>
           <summary>What if I need to change my dates?</summary>
@@ -376,13 +351,13 @@
         </details>
         <details>
           <summary>How many people can come?</summary>
-          <p>We have eleven A-frame tents and each sleeps two. A couple shares one, but a solo guest still gets a whole tent, so three people need two. Children under 5 are free and share your A-frame tent. For a regular stay, adults pay ₹1,850 per night and children aged 5 to 10 pay half. Event stays are priced for the event and confirmed on WhatsApp. Dinner, breakfast and the evening campfire are included. Groups larger than 22 adults can still send a request.</p>
+          <p>We have eleven A-frame tents and each sleeps two. A couple shares one, but a solo guest still gets a whole tent, so three people need two. Children under 5 are free and share your A-frame tent. Children aged 5 to 10 pay half, and everyone 11 or older pays the full ₹1,850 per night. Dinner, breakfast, trekking and campfire are included. Groups larger than 22 adults can still send a request. We check availability and send the price on WhatsApp before anything is confirmed.</p>
         </details>
       </div>
       <div class="faq__col">
         <details>
           <summary>What's included in the stay?</summary>
-          <p>An A-frame tent with bedding, shared washrooms, the garden and terrace, and the evening campfire. Home-style dinner and breakfast are included. Tell us about any food needs in the notes.</p>
+          <p>An A-frame tent with bedding, access to the shared washrooms with hot water, the garden and terrace, and the campfire in the evening. Meals are home-style and served on request, tell us in the notes if you'd like them.</p>
         </details>
         <details>
           <summary>When will my booking be confirmed?</summary>
@@ -450,7 +425,7 @@
       <div><dt>Advance</dt><dd id="confirm-paid"></dd></div>
     </dl>
 
-    <p class="confirm__next">We'll message you on WhatsApp within a few hours with confirmation, your final price and the map pin.</p>
+    <p class="confirm__next">We'll message you on WhatsApp within a few hours with confirmation and the map pin. The balance is paid when you arrive.</p>
 
     <p class="confirm__manage" id="confirm-manage-wrap">
       Need to move your dates or cancel? Keep this private link , 
@@ -528,9 +503,9 @@
 
 <script src="../../assets/main.js" defer></script>
 <script src="../../assets/lightbox.js" defer></script>
-<script src="../../assets/booking-config.js?v=7"></script>
+<script src="../../assets/booking-config.js?v=6"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=12" defer></script>
+<script src="../../assets/book.js?v=10" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
