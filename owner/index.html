@@ -163,7 +163,7 @@
           <option value="Fully Paid">Fully paid</option>
         </select>
       </label>
-      <p class="panel__note price-note">Type the price per guest per night under the guest's name. The total and balance are worked out and saved to Notion.</p>
+      <p class="panel__note price-note">Set a regular stay's price per guest per night under the guest's name, or set an event booking's price per stay. Enter a discount percentage for any booking.</p>
       <div class="bulkbar" id="bulkbar" hidden>
         <span class="bulkbar__count" id="bulk-count"></span>
         <button class="btn btn--small" type="button" id="bulk-paid">Mark Fully Paid</button>
@@ -176,8 +176,10 @@
               <th scope="col">Dates</th>
               <th scope="col">Guest</th>
               <th scope="col">A-frame tents</th>
+              <th scope="col">Price per stay</th>
               <th scope="col">Advance</th>
               <th scope="col">Total</th>
+              <th scope="col">Discount</th>
               <th scope="col">Balance</th>
               <th scope="col">Status</th>
               <th scope="col">Do</th>
@@ -202,6 +204,6 @@
 </footer>
 
 <script src="../assets/booking-config.js?v=7"></script>
-<script src="../assets/owner.js?v=10" defer></script>
+<script src="../assets/owner.js?v=11" defer></script>
 </body>
 </html>

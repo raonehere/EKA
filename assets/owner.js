@@ -229,6 +229,7 @@
       lines.push('');
       lines.push('*Bill*');
       lines.push('• Total: ' + rupees(b.total));
+      if (b.discount) lines.push('• Discount: −' + rupees(b.discount));
       lines.push('• Advance paid: ' + rupees(b.advance));
       lines.push('• *' + (balance ? 'Balance, pay on arrival: ' + rupees(balance) : 'Fully paid') + '*');
     }
@@ -253,6 +254,7 @@
   }
 
   function totalFor(b) {
+    if (b.visitType === 'event') return Number(b.stayPrice) || 0;
     var price = Number(b.pricePerGuest) || 0;
     if (!price) return 0;
     var kids = Number(b.children) || 0;
@@ -266,7 +268,7 @@
 
   function balanceFor(b) {
     if (b.status === 'Fully Paid') return 0;
-    return Math.max(0, (Number(b.total) || 0) - (Number(b.advance) || 0));
+    return Math.max(0, (Number(b.total) || 0) - (Number(b.discount) || 0) - (Number(b.advance) || 0));
   }
 
   function paintRows(all) {
@@ -275,7 +277,7 @@
     el.rows.innerHTML = '';
     if (!rows.length) {
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="9" class="booktable__empty">No bookings in the next month.</td>';
+      tr.innerHTML = '<td colspan="11" class="booktable__empty">No bookings in the next month.</td>';
       el.rows.appendChild(tr);
       paintBulk();
       return;
@@ -291,13 +293,15 @@
         '<td data-label="Guest"><span class="cell__strong">' + escapeHTML(b.name || '') + '</span>' +
           '<span class="cell__sub">' + b.guests + (b.guests === 1 ? ' guest' : ' guests') +
           (b.children ? ' + ' + b.children + ' children' : '') + '</span>' +
-          '<span class="cell__price"><label>Price / guest / night ₹</label>' +
+          (b.visitType !== 'event' ? '<span class="cell__price"><label>Price / guest / night ₹</label>' +
             '<input type="number" min="0" step="1" inputmode="numeric" placeholder="0"' +
             ' value="' + (b.pricePerGuest ? b.pricePerGuest : '') + '" data-price="' + escapeHTML(b.reference) + '"' +
-            ' aria-label="Price per guest per night for ' + escapeHTML(b.name || 'this booking') + '"></span></td>' +
+            ' aria-label="Price per guest per night for ' + escapeHTML(b.name || 'this booking') + '"></span>' : '') + '</td>' +
         '<td data-label="A-frame tents">' + b.tents + '</td>' +
+        '<td data-label="Price per stay">' + (b.visitType === 'event' ? '<span class="cell__price"><label>₹</label><input type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="' + (b.stayPrice || '') + '" data-price="' + escapeHTML(b.reference) + '" aria-label="Price per stay for ' + escapeHTML(b.name || 'this booking') + '"></span>' : '—') + '</td>' +
         '<td data-label="Advance">' + rupees(b.advance) + '</td>' +
         '<td data-label="Total" data-total="' + escapeHTML(b.reference) + '">' + (b.total ? rupees(b.total) : '—') + '</td>' +
+        '<td data-label="Discount"><span class="cell__price"><label>Discount %</label><input type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="0" value="' + (b.discountPercent || '') + '" data-discount="' + escapeHTML(b.reference) + '" aria-label="Discount percent for ' + escapeHTML(b.name || 'this booking') + '"></span><span data-discount-amt="' + escapeHTML(b.reference) + '">' + (b.discount ? rupees(b.discount) : '—') + '</span></td>' +
         '<td data-label="Balance" data-balance="' + escapeHTML(b.reference) + '">' + (b.total ? rupees(balanceFor(b)) : '—') + '</td>' +
         '<td data-label="Status"><span class="chip chip--' + String(b.status).toLowerCase().replace(/\s+/g, '-') + '">' +
           statusLabel(b.status) + '</span></td>' +
@@ -403,6 +407,8 @@
     if (totalCell) totalCell.textContent = b.total ? rupees(b.total) : '—';
     var bal = el.rows.querySelector('[data-balance="' + b.reference + '"]');
     if (bal) bal.textContent = b.total ? rupees(balanceFor(b)) : '—';
+    var disc = el.rows.querySelector('[data-discount-amt="' + b.reference + '"]');
+    if (disc) disc.textContent = b.discount ? rupees(b.discount) : '—';
     /* The WhatsApp message carries the bill, so its link is rebuilt too. */
     var msg = waLink(b.phone, guestMessage(b));
     if (msg) {
@@ -416,7 +422,36 @@
     if (pick) { paintBulk(); return; }
 
     var input = e.target.closest ? e.target.closest('input[data-price]') : null;
-    if (!input || !state.data || state.busy) return;
+    var discountInput = e.target.closest ? e.target.closest('input[data-discount]') : null;
+    if (!state.data || state.busy) return;
+
+    if (discountInput) {
+      var discountRef = discountInput.getAttribute('data-discount');
+      var discountBooking = state.data.upcoming.find(function (x) { return x.reference === discountRef; });
+      if (!discountBooking) return;
+      var percent = Math.max(0, Math.min(100, Math.round(Number(discountInput.value) || 0)));
+      discountInput.value = percent || '';
+      var applyDiscount = function (body) {
+        discountBooking.discountPercent = body.discountPercent || 0;
+        discountBooking.discount = body.discount || 0;
+        discountBooking.balance = body.balance || 0;
+        paintRowMoney(discountBooking);
+      };
+      if (DEMO) {
+        discountBooking.discountPercent = percent;
+        discountBooking.discount = Math.round((Number(discountBooking.total) || 0) * percent / 100);
+        discountBooking.balance = balanceFor(discountBooking);
+        paintRowMoney(discountBooking);
+      } else {
+        discountInput.disabled = true;
+        fetch(API + '/owner/discount?k=' + encodeURIComponent(state.key), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reference: discountRef, percent: percent }) })
+          .then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { if (!res.ok) throw new Error(body.error || 'Could not save that discount.'); return body; }); })
+          .then(applyDiscount).catch(function (err) { window.alert(err.message); discountInput.value = discountBooking.discountPercent || ''; })
+          .then(function () { discountInput.disabled = false; });
+      }
+      return;
+    }
+    if (!input) return;
 
     var reference = input.getAttribute('data-price');
     var b = state.data.upcoming.find(function (x) { return x.reference === reference; });
@@ -427,7 +462,7 @@
     input.value = price ? price : '';
 
     if (DEMO) {
-      b.pricePerGuest = price;
+      if (b.visitType === 'event') b.stayPrice = price; else b.pricePerGuest = price;
       b.total = totalFor(b);
       b.balance = b.total ? balanceFor(b) : 0;
       paintRowMoney(b);
@@ -445,13 +480,14 @@
         return body;
       });
     }).then(function (body) {
-      b.pricePerGuest = body.price || 0;
+      if (b.visitType === 'event') b.stayPrice = body.price || 0; else b.pricePerGuest = body.price || 0;
       b.total = body.total || 0;
+      b.discount = body.discount || 0;
       b.balance = body.balance || 0;
       paintRowMoney(b);
     }).catch(function (err) {
       window.alert(err.message);
-      input.value = b.pricePerGuest ? b.pricePerGuest : '';
+      input.value = (b.visitType === 'event' ? b.stayPrice : b.pricePerGuest) || '';
     }).then(function () { input.disabled = false; });
   });
 

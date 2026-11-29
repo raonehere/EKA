@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=5">
+<link rel="stylesheet" href="../../assets/book.css?v=6">
 </head>
 <body>
 
@@ -48,12 +48,13 @@
   </div>
 
   <section class="inclusions" aria-labelledby="inclusions-title">
-    <p class="inclusions__note inclusions__note--lead">Rates vary by date. Pay the advance shown on this page to hold your dates. We'll send your final price on WhatsApp with the confirmation, and the advance comes off that bill.</p>
+    <p class="inclusions__price" id="inclusions-price" hidden><span class="inclusions__amount">₹1,850</span> <span class="inclusions__per">per person, per night</span></p>
+    <p class="inclusions__note inclusions__note--lead" id="inclusions-lead">Choose whether you're booking a regular stay or attending an event below.</p>
     <h2 class="inclusions__title" id="inclusions-title">Everything below is included</h2>
     <ul class="inclusions__list">
       <li>A-frame tent with bedding</li>
       <li>Home-style dinner and breakfast</li>
-      <li>Shared washrooms with hot water</li>
+      <li>Shared washrooms</li>
       <li>Garden and terrace</li>
       <li>Evening campfire</li>
     </ul>
@@ -65,7 +66,7 @@
     <!-- ============ PROGRESS ============ -->
     <nav class="book__main wz-progress" aria-label="Booking steps">
       <ol class="wz-progress__list">
-        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Nights</span></li>
+        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Your visit</span></li>
         <li class="wz-progress__item" data-step="2"><span class="wz-progress__num">2</span><span class="wz-progress__label">Guests &amp; details</span></li>
         <li class="wz-progress__item" data-step="3"><span class="wz-progress__num">3</span><span class="wz-progress__label">ID proof</span></li>
         <li class="wz-progress__item" data-step="4"><span class="wz-progress__num">4</span><span class="wz-progress__label">Notes &amp; reserve</span></li>
@@ -76,9 +77,34 @@
     <section class="book__main wz-step" data-step="1" id="step-dates" aria-labelledby="step-dates-title">
       <div class="step__head">
         <span class="step__num" aria-hidden="true">01</span>
-        <h2 class="h2" id="step-dates-title">Choose your nights</h2>
+        <h2 class="h2" id="step-dates-title">Your visit</h2>
       </div>
 
+      <fieldset class="visit" id="visit-type">
+        <legend class="fieldset-legend">What are you booking for?</legend>
+        <div class="visit__grid">
+          <label class="visit__card">
+            <input type="radio" name="visitType" value="regular" required>
+            <span class="visit__body">
+              <span class="visit__title">A regular stay</span>
+              <span class="visit__text">₹1,850 per person, per night. Children 5 to 10 pay half, under 5 is free.</span>
+            </span>
+          </label>
+          <label class="visit__card">
+            <input type="radio" name="visitType" value="event" required>
+            <span class="visit__body">
+              <span class="visit__title">An event at EKA Forest</span>
+              <span class="visit__text">Event rates are confirmed on WhatsApp.</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+      <p class="visit__hint" id="visit-hint">Choose one to see the calendar.</p>
+      <noscript>
+        <p class="book__note">The calendar needs JavaScript. You can still <a href="https://wa.me/917012293538?text=Hi%20EKA%20Forest%2C%20I%27d%20like%20to%20book%20a%20stay." target="_blank" rel="noopener">book on WhatsApp</a>.</p>
+      </noscript>
+
+      <div id="nights-fields" hidden>
       <p class="book__capacity" id="capacity-note" aria-live="polite"></p>
 
       <h3 class="wz-sub">Pick your nights</h3>
@@ -116,13 +142,11 @@
         <a data-wa-link href="#" target="_blank" rel="noopener">Message us on WhatsApp</a> and we'll check the dates for you.
       </p>
 
-      <noscript>
-        <p class="book__note">The calendar needs JavaScript. You can still <a href="https://wa.me/917012293538?text=Hi%20EKA%20Forest%2C%20I%27d%20like%20to%20book%20a%20stay." target="_blank" rel="noopener">book on WhatsApp</a>.</p>
-      </noscript>
+      </div>
 
       <div class="wz-nav">
         <span></span>
-        <button class="btn wz-next" type="button" data-next>Next: guests &amp; details</button>
+        <button class="btn wz-next" type="button" data-next disabled>Next: guests &amp; details</button>
       </div>
     </section>
 
@@ -281,8 +305,10 @@
         </dl>
 
         <dl class="summary__list">
+          <div data-regular-only hidden><dt>Stay</dt><dd id="sum-stay"></dd></div>
+          <div data-regular-only hidden><dt>Total</dt><dd id="sum-total"></dd></div>
           <div><dt>Advance now</dt><dd id="sum-advance"></dd></div>
-          <div><dt>Balance</dt><dd id="sum-balance">On WhatsApp</dd></div>
+          <div><dt>Balance</dt><dd id="sum-balance">Choose a booking type</dd></div>
         </dl>
 
         <div class="summary__pay">
@@ -350,13 +376,13 @@
         </details>
         <details>
           <summary>How many people can come?</summary>
-          <p>We have eleven A-frame tents and each sleeps two. A couple shares one, but a solo guest still gets a whole tent, so three people need two. Children under 5 are free and share your A-frame tent. Children aged 5 to 10 pay half the adult rate, and everyone 11 or older pays the adult rate for the night. Dinner, breakfast and the evening campfire are included. Groups larger than 22 adults can still send a request. We check availability and send the price on WhatsApp before anything is confirmed.</p>
+          <p>We have eleven A-frame tents and each sleeps two. A couple shares one, but a solo guest still gets a whole tent, so three people need two. Children under 5 are free and share your A-frame tent. For a regular stay, adults pay ₹1,850 per night and children aged 5 to 10 pay half. Event stays are priced for the event and confirmed on WhatsApp. Dinner, breakfast and the evening campfire are included. Groups larger than 22 adults can still send a request.</p>
         </details>
       </div>
       <div class="faq__col">
         <details>
           <summary>What's included in the stay?</summary>
-          <p>An A-frame tent with bedding, shared washrooms with hot water, the garden and terrace, and the evening campfire. Home-style dinner and breakfast are included. Tell us about any food needs in the notes.</p>
+          <p>An A-frame tent with bedding, shared washrooms, the garden and terrace, and the evening campfire. Home-style dinner and breakfast are included. Tell us about any food needs in the notes.</p>
         </details>
         <details>
           <summary>When will my booking be confirmed?</summary>
@@ -504,7 +530,7 @@
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=7"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=11" defer></script>
+<script src="../../assets/book.js?v=12" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

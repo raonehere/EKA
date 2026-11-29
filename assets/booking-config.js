@@ -45,10 +45,12 @@ window.EKA_BOOKING = {
   /* Largest group booked online: 11 tents × 2. Bigger groups message us. */
   maxGuestsOnline: 22,
 
-  /* Fixed add-on prices in rupees. The per-head stay rate changes by date and
-     is confirmed on WhatsApp, so it is not set here. Children 5 to 10 pay half
-     the adult rate; under 5 is free. */
+  /* Regular-stay prices in rupees. Per head per night includes tent, dinner,
+     breakfast and campfire. Children 5 to 10 pay half; under 5 is free.
+     Event stays are priced separately and confirmed on WhatsApp. */
   pricing: {
+    perHeadPerNight: 1850,
+    childHalfPerNight: 925,
     lunchPerHeadPerDay: 250
   },
 

@@ -61,7 +61,8 @@
     focusDate: TODAY,
     order: null,
     paid: false,
-    busy: false
+    busy: false,
+    visitType: ''
   };
 
   /* ---------------- elements -------------------------------------------- */
@@ -82,9 +83,18 @@
     sumGuests: $('#sum-guests'),
     sumTents: $('#sum-tents'),
     sumLunch: $('#sum-lunch'),
+    sumStay: $('#sum-stay'),
+    sumTotal: $('#sum-total'),
     sumAdvance: $('#sum-advance'),
     sumBalance: $('#sum-balance'),
     advanceDue: $('#advance-due'),
+    visitRadios: document.querySelectorAll('input[name="visitType"]'),
+    visitHint: $('#visit-hint'),
+    nightsFields: $('#nights-fields'),
+    inclusionsPrice: $('#inclusions-price'),
+    inclusionsLead: $('#inclusions-lead'),
+    regularOnly: document.querySelectorAll('[data-regular-only]'),
+    next1: $('#step-dates [data-next]'),
     adults: $('#adults'),
     children: $('#children'),
     infants: $('#infants'),
@@ -300,17 +310,53 @@
   }
   function under10() { return +el.children.value || 0; }
   function under5() { return +el.infants.value || 0; }
+  /* Price in rupees for a regular stay as currently chosen. Event stays are
+     priced by the owner and confirmed on WhatsApp. */
+  function priceFor(nights) {
+    var P = cfg.pricing || { perHeadPerNight: 1850, childHalfPerNight: 925, lunchPerHeadPerDay: 250 };
+    var stay = nights * (paying() * P.perHeadPerNight + under10() * P.childHalfPerNight);
+    var lunchHeads = paying() + under10();
+    var count = Math.min(parseInt(el.lunches.value, 10) || 0, nights);
+    var lunch = count * lunchHeads * P.lunchPerHeadPerDay;
+    var total = stay + lunch, due = advanceFor(total);
+    return { stay: stay, lunch: lunch, total: total, advance: due, balance: total - due };
+  }
   /* One paying guest pays ₹1,000, two or more pay ₹2,000. Under-5s are free
-     and do not count towards the advance. The final price depends on the date
-     and is confirmed on WhatsApp, so it is not worked out here. */
-  function advanceFor() {
+     and do not count. A regular stay's advance never exceeds its total; an
+     event's total is not known yet. */
+  function advanceFor(total) {
     var heads = paying() + under10();
-    return heads > 1 ? ADVANCE_GROUP : ADVANCE_SINGLE;
+    var due = heads > 1 ? ADVANCE_GROUP : ADVANCE_SINGLE;
+    return total == null ? due : Math.min(total, due);
   }
   /* The advance due right now, worked out from the form so the page never shows a stale figure. */
   function advanceDue() {
-    if (!state.start || !state.end) return 0;
-    return advanceFor();
+    if (!state.start || !state.end || !state.visitType) return 0;
+    if (state.visitType === 'event') return advanceFor(null);
+    return priceFor(diffDays(state.start, state.end)).advance;
+  }
+  /* The guest picks regular or event before the calendar appears. */
+  function setVisitType(type) {
+    if (type !== 'regular' && type !== 'event') return;
+    state.visitType = type;
+    if (!state.paid) {
+      state.order = null;
+      el.payBtn.disabled = false;
+    }
+    if (el.nightsFields) el.nightsFields.hidden = false;
+    if (el.visitHint) el.visitHint.hidden = true;
+    if (el.inclusionsPrice) el.inclusionsPrice.hidden = type !== 'regular';
+    if (el.inclusionsLead) {
+      el.inclusionsLead.hidden = type === 'regular';
+      if (type === 'event') {
+        el.inclusionsLead.textContent = 'Event rates are confirmed on WhatsApp.';
+      }
+    }
+    if (el.regularOnly) {
+      [].forEach.call(el.regularOnly, function (n) { n.hidden = type !== 'regular'; });
+    }
+    if (el.next1) el.next1.disabled = false;
+    updateSummary();
   }
   function tentsNeeded() {
     if (!PER_TENT) return 1;
@@ -394,23 +440,49 @@
     el.sumNights.textContent = hasRange ? plural(n, 'night') : '';
     el.sumGuests.textContent = guestLine();
     el.sumTents.textContent = (hasRange || state.start) && !isLarge() ? plural(tentsNeeded(), 'A-frame tent') : '';
-    el.sumBalance.parentElement.hidden = step < 2;
+    el.sumBalance.parentElement.hidden = false;
 
-    if (hasRange && n >= 1 && isLarge()) {
+    var regular = state.visitType === 'regular';
+    var chosen = !!state.visitType;
+
+    if (!chosen) {
+      el.sumStay.textContent = '';
       el.sumLunch.textContent = '';
+      el.sumTotal.textContent = '';
+      el.sumAdvance.textContent = '';
+      el.sumBalance.textContent = 'Choose a booking type';
+      el.advanceDue.textContent = '–';
+    } else if (hasRange && n >= 1 && isLarge()) {
+      el.sumStay.textContent = regular ? 'On WhatsApp' : '';
+      el.sumLunch.textContent = '';
+      el.sumTotal.textContent = regular ? 'On WhatsApp' : '';
       el.sumAdvance.textContent = '';
       el.sumBalance.textContent = 'On WhatsApp';
       el.advanceDue.textContent = '–';
     } else if (hasRange && n >= 1) {
       var count = Math.min(parseInt(el.lunches.value, 10) || 0, n);
-      el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each' : 'None';
-      el.sumAdvance.textContent = rupees(advanceDue());
-      el.sumBalance.textContent = 'On WhatsApp';
-      el.advanceDue.textContent = rupees(advanceDue());
+      if (regular) {
+        var p = priceFor(n);
+        el.sumStay.textContent = rupees(p.stay);
+        el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each · ' + rupees(p.lunch) : 'None';
+        el.sumTotal.textContent = rupees(p.total);
+        el.sumAdvance.textContent = rupees(p.advance);
+        el.sumBalance.textContent = rupees(p.balance);
+        el.advanceDue.textContent = rupees(p.advance);
+      } else {
+        el.sumStay.textContent = '';
+        el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each' : 'None';
+        el.sumTotal.textContent = '';
+        el.sumAdvance.textContent = rupees(advanceDue());
+        el.sumBalance.textContent = 'On WhatsApp';
+        el.advanceDue.textContent = rupees(advanceDue());
+      }
     } else {
+      el.sumStay.textContent = '';
       el.sumLunch.textContent = '';
+      el.sumTotal.textContent = '';
       el.sumAdvance.textContent = '';
-      el.sumBalance.textContent = 'On WhatsApp';
+      el.sumBalance.textContent = chosen ? (regular ? '' : 'On WhatsApp') : 'Choose a booking type';
       el.advanceDue.textContent = '–';
     }
 
@@ -487,7 +559,10 @@
     }
 
     if (n === 1) {
-      if (!state.start || !state.end) {
+      if (!state.visitType) {
+        hint('Choose a regular stay or an event first.', 'bad');
+        first = 'visitType';
+      } else if (!state.start || !state.end) {
         hint('Choose your check-in and check-out dates first.', 'bad');
         first = 'calendar';
       }
@@ -512,6 +587,14 @@
   }
 
   function focusField(name) {
+    if (name === 'visitType') {
+      var radio = document.querySelector('input[name="visitType"]');
+      if (radio) {
+        radio.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        try { radio.focus({ preventScroll: true }); } catch (e) {}
+      }
+      return;
+    }
     if (name === 'calendar') {
       var day = el.grid.querySelector('.day[data-date]:not([disabled])');
       if (day) day.focus({ preventScroll: true });
@@ -584,6 +667,7 @@
       childrenUnder10: under10() + under5(),
       childrenUnder5: under5(),
       childrenFiveToTen: under10(),
+      visitType: state.visitType,
       lunches: Math.min(parseInt(el.lunches.value, 10) || 0, diffDays(state.start, state.end) || 0),
       guests: paying(),
       tents: tentsNeeded(),
@@ -994,6 +1078,9 @@
   });
   el.infants.addEventListener('change', updateSummary);
   el.lunches.addEventListener('change', updateSummary);
+  [].forEach.call(el.visitRadios, function (r) {
+    r.addEventListener('change', function () { if (r.checked) setVisitType(r.value); });
+  });
 
   el.phone.addEventListener('input', function () {
     this.value = this.value.replace(/\D/g, '').slice(0, 10);
