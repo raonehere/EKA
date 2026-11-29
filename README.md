@@ -26,9 +26,6 @@ ID proof, then stay and finish.
 - No payment gateway: the page shows a UPI QR for the exact advance and the guest
   uploads a screenshot, which the Worker files in the Notion row. You check the
   credit and set `Booking status = Confirmed` by hand.
-- Prices change by date, so the form does not quote a per-head rate. In `/owner/`
-  type the adult price per guest per night; the Worker fills in the total and the
-  balance in Notion. Tick bookings and **Mark Fully Paid** to clear their balance.
 - Because GitHub Pages is static, both are reached through a small
   **Cloudflare Worker** in `worker/`. Secrets stay there, never in this repo.
 - Notion column names live in one `FIELDS` map at the top of `worker/index.js`.
@@ -45,8 +42,8 @@ Worker deploy, UPI, dashboard, testing.
 
 Tent count, capacity, the two advance amounts and the API URL are in
 `assets/booking-config.js`. The Worker's copy of the inventory is in
-`worker/wrangler.toml` (`UNITS`, `TENT_CAPACITY`, `ADVANCE_SINGLE`, `ADVANCE_GROUP`,
-`LUNCH_PRICE`), keep the two in step.
+`worker/wrangler.toml` (`UNITS`, `TENT_CAPACITY`, `ADVANCE_SINGLE`, `ADVANCE_GROUP`),
+keep the two in step.
 
 ## Content
 

@@ -3,7 +3,7 @@
 
    Period     : a month and year, picked in the Month box. The whole month is used.
    Sales      : from bookings. Only the totals for the month are shown. A
-                confirmed booking counts on its check-in day at its agreed total.
+                confirmed booking counts on its check-in day, after discount.
    Expenses   : from the expenses data (/owner/expenses?month=YYYY-MM). Shows
                 running expenses, assets, salaries and wages, and food
                 and groceries. Sales in that data are ignored.
@@ -94,17 +94,16 @@
     return out;
   }
 
-  /* What a booking brings in: the agreed total, never below zero. A booking
-     with no price yet has no total, so it does not count as a sale. */
-  function netOf(b) { return Math.max(0, num(b.total)); }
-  function isSale(b) { return b.status === 'Confirmed' || b.status === 'Fully Paid'; }
+  /* What a booking brings in: total less discount, never below zero. */
+  function netOf(b) { return Math.max(0, num(b.total) - num(b.discount)); }
+  function isSale(b) { return b.status === 'Confirmed'; }
 
   /* ---------------- sample numbers (preview only) ------------------------ */
   function demoRows(key) {
     var samples = [
-      { day: 3, nights: 2, name: 'Meera Nair', guests: 2, children: 0, tents: 1, status: 'Confirmed', total: 7400, balance: 5400, advance: 2000 },
-      { day: 12, nights: 3, name: 'Arjun & family', guests: 4, children: 2, tents: 2, status: 'Confirmed', total: 27750, balance: 25750, advance: 2000 },
-      { day: 20, nights: 3, name: 'Lena Fischer', guests: 1, children: 0, tents: 1, status: 'Payment review', total: 11350, balance: 10350, advance: 1000 }
+      { day: 3, nights: 2, name: 'Meera Nair', guests: 2, children: 0, tents: 1, status: 'Confirmed', total: 7400, discount: 0, advance: 1480 },
+      { day: 12, nights: 3, name: 'Arjun & family', guests: 4, children: 2, tents: 2, status: 'Confirmed', total: 16650, discount: 1000, advance: 3330 },
+      { day: 20, nights: 3, name: 'Lena Fischer', guests: 1, children: 0, tents: 1, status: 'Payment review', total: 5550, discount: 500, advance: 1110 }
     ];
     return samples.map(function (s, i) {
       var inDate = dayDate(key, Math.min(s.day, daysIn(key)));
@@ -114,7 +113,7 @@
         reference: 'EKA-DEMO-' + (i + 1), name: s.name, phone: '', email: '',
         checkIn: inDate, checkOut: out.getFullYear() + '-' + pad(out.getMonth() + 1) + '-' + pad(out.getDate()),
         nights: s.nights, guests: s.guests, children: s.children, tents: s.tents,
-        status: s.status, total: s.total, balance: s.balance, advance: s.advance
+        status: s.status, total: s.total, discount: s.discount, advance: s.advance
       };
     });
   }
@@ -347,9 +346,9 @@
     return header('Sales report', periodSub()) +
       '<h2>Sales</h2><table><tbody>' +
       '<tr><td>Bookings confirmed</td><td class="r">' + confirmed.length + '</td></tr>' +
-      '<tr><td>Total sales</td><td class="r">' + rupees(salesTotal()) + '</td></tr>' +
+      '<tr><td>Total sales after discount</td><td class="r">' + rupees(salesTotal()) + '</td></tr>' +
       '</tbody></table>' +
-      '<p class="foot">Sales count confirmed and fully paid bookings on their check-in day, at the agreed total.</p>';
+      '<p class="foot">Sales count confirmed bookings only, on their check-in day, after discount.</p>';
   }
 
   function expenseSummaryTable(s) {
