@@ -81,9 +81,7 @@
     sumNights: $('#sum-nights'),
     sumGuests: $('#sum-guests'),
     sumTents: $('#sum-tents'),
-    sumStay: $('#sum-stay'),
     sumLunch: $('#sum-lunch'),
-    sumTotal: $('#sum-total'),
     sumAdvance: $('#sum-advance'),
     sumBalance: $('#sum-balance'),
     advanceDue: $('#advance-due'),
@@ -302,26 +300,17 @@
   }
   function under10() { return +el.children.value || 0; }
   function under5() { return +el.infants.value || 0; }
-  /* Price in rupees for the stay as currently chosen. */
-  function priceFor(nights) {
-    var P = cfg.pricing || { perHeadPerNight: 1850, childHalfPerNight: 925, lunchPerHeadPerDay: 250 };
-    var stay = nights * (paying() * P.perHeadPerNight + under10() * P.childHalfPerNight);
-    var lunchHeads = paying() + under10();
-    var count = Math.min(parseInt(el.lunches.value, 10) || 0, nights);
-    var lunch = count * lunchHeads * P.lunchPerHeadPerDay;
-    var total = stay + lunch, due = advanceFor(total);
-    return { stay: stay, lunch: lunch, total: total, advance: due, balance: total - due };
-  }
   /* One paying guest pays ₹1,000, two or more pay ₹2,000. Under-5s are free
-     and do not count towards the advance. */
-  function advanceFor(total) {
+     and do not count towards the advance. The final price depends on the date
+     and is confirmed on WhatsApp, so it is not worked out here. */
+  function advanceFor() {
     var heads = paying() + under10();
-    return Math.min(total, heads > 1 ? ADVANCE_GROUP : ADVANCE_SINGLE);
+    return heads > 1 ? ADVANCE_GROUP : ADVANCE_SINGLE;
   }
   /* The advance due right now, worked out from the form so the page never shows a stale figure. */
   function advanceDue() {
     if (!state.start || !state.end) return 0;
-    return priceFor(diffDays(state.start, state.end)).advance;
+    return advanceFor();
   }
   function tentsNeeded() {
     if (!PER_TENT) return 1;
@@ -408,27 +397,20 @@
     el.sumBalance.parentElement.hidden = step < 2;
 
     if (hasRange && n >= 1 && isLarge()) {
-      el.sumStay.textContent = 'On WhatsApp';
       el.sumLunch.textContent = '';
-      el.sumTotal.textContent = 'On WhatsApp';
       el.sumAdvance.textContent = '';
-      el.sumBalance.textContent = '';
+      el.sumBalance.textContent = 'On WhatsApp';
       el.advanceDue.textContent = '–';
     } else if (hasRange && n >= 1) {
-      var p = priceFor(n);
-      el.sumStay.textContent = rupees(p.stay);
       var count = Math.min(parseInt(el.lunches.value, 10) || 0, n);
-      el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each · ' + rupees(p.lunch) : 'None';
-      el.sumTotal.textContent = rupees(p.total);
-      el.sumAdvance.textContent = rupees(p.advance);
-      el.sumBalance.textContent = rupees(p.balance);
-      el.advanceDue.textContent = rupees(p.advance);
+      el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each' : 'None';
+      el.sumAdvance.textContent = rupees(advanceDue());
+      el.sumBalance.textContent = 'On WhatsApp';
+      el.advanceDue.textContent = rupees(advanceDue());
     } else {
-      el.sumStay.textContent = '';
       el.sumLunch.textContent = '';
-      el.sumTotal.textContent = '';
       el.sumAdvance.textContent = '';
-      el.sumBalance.textContent = '';
+      el.sumBalance.textContent = 'On WhatsApp';
       el.advanceDue.textContent = '–';
     }
 

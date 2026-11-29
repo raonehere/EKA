@@ -157,7 +157,7 @@
       childrenUnder10: 0,
       tents: 1,
       status: 'Confirmed',
-      advance: 1480
+      advance: 2000
     };
   }
   function saveDemo(booking) {
@@ -278,7 +278,7 @@
     if (state.canChange) {
       bits.push('You can move these dates as often as you like until ' + closesText +
         ' (' + state.cutoffHours + ' hours before check-in). The advance carries over, subject to A-frame tents being free.');
-    } else if (b.status === 'Confirmed') {
+    } else if (b.status === 'Confirmed' || b.status === 'Fully Paid') {
       bits.push('Changes closed on ' + closesText + '. Message us on WhatsApp if something has come up.');
     }
     bits.push('Cancelling releases the nights and the advance is not refunded.');
