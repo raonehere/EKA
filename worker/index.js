@@ -35,17 +35,6 @@ const NOTION_VERSION = '2022-06-28';
 const NOTION_FILES_VERSION = '2026-03-11';
 const NOTION = 'https://api.notion.com/v1';
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-/** Price in rupees. Children 5 to 10 pay half, under 5 is free. Lunches are counted per person, at most one a night. */
-function bookingPrice(env, nights, adults, fiveToTen, lunches, heads) {
-  const perNight = Number(env.PRICE_PER_NIGHT) || 1850;
-  const lunchRate = Number(env.LUNCH_PRICE) || 250;
-  const stay = nights * (adults * perNight + fiveToTen * Math.round(perNight / 2));
-  const lunchTotal = lunches * (adults + fiveToTen) * lunchRate;
-  const total = stay + lunchTotal;
-  const due = advanceFor(env, total, heads == null ? adults + fiveToTen : heads);
-  return { stay, lunch: lunchTotal, total, advance: due, balance: total - due };
-}
-
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -69,7 +58,9 @@ export default {
       else if (path === '/owner/summary' && request.method === 'GET') res = await ownerSummary(request, env);
       else if (path === '/owner/digest' && request.method === 'GET') res = await ownerDigest(request, env);
       else if (path === '/owner/status' && request.method === 'POST') res = await ownerStatus(request, env);
+      else if (path === '/owner/price' && request.method === 'POST') res = await ownerPrice(request, env);
       else if (path === '/owner/discount' && request.method === 'POST') res = await ownerDiscount(request, env);
+      else if (path === '/owner/fully-paid' && request.method === 'POST') res = await ownerFullyPaid(request, env);
       else if (path === '/owner/block' && request.method === 'POST') res = await ownerBlock(request, env);
       else if (path === '/owner/month' && request.method === 'GET') res = await ownerMonth(request, env);
       else if (path === '/owner/expenses' && request.method === 'GET') res = await ownerExpenses(request, env);
@@ -113,12 +104,11 @@ function corsHeaders(request, env) {
 function units(env) { return Math.max(1, parseInt(env.UNITS || '11', 10)); }
 function capacity(env) { return Math.max(1, parseInt(env.TENT_CAPACITY || '2', 10)); }
 /** Advance in rupees: one paying guest (adult or 5–10 child) pays ₹1,000, two or
- *  more pay ₹2,000. Under-5s are free and do not count. Never more than the bill. */
+ *  more pay ₹2,000. Under-5s are free and do not count. */
 function advanceSingle(env) { return Math.max(0, parseInt(env.ADVANCE_SINGLE || '1000', 10)); }
 function advanceGroup(env) { return Math.max(0, parseInt(env.ADVANCE_GROUP || '2000', 10)); }
-function advanceFor(env, total, heads) {
-  const due = (Number(heads) || 1) > 1 ? advanceGroup(env) : advanceSingle(env);
-  return Math.min(total, due);
+function advanceFor(env, heads) {
+  return (Number(heads) || 1) > 1 ? advanceGroup(env) : advanceSingle(env);
 }
 function cutoffHours(env) { return Math.max(0, parseInt(env.CHANGE_CUTOFF_HOURS || '48', 10)); }
 
@@ -200,8 +190,14 @@ const FIELDS = {
   source:     { prop: 'Source',                      type: 'select', optional: true },
   terms:      { prop: 'Terms accepted',              type: 'date', optional: true },
   total:      { prop: 'Total amount',                type: 'number', optional: true },
-  /* Rupee amount deducted from the total. */
-  discount:   { prop: 'Discount',                    type: 'number', optional: true }
+  balance:    { prop: 'Balance',                     type: 'number', optional: true },
+  price:      { prop: 'Price per guest',             type: 'number', optional: true },
+  stayPrice:  { prop: 'Price per stay',               type: 'number', optional: true },
+  visitType:  { prop: 'Visit type',                   type: 'select', optional: true },
+  discount:   { prop: 'Discount',                     type: 'number', optional: true },
+  discountPercent: { prop: 'Discount percent',        type: 'number', optional: true },
+  lunches:    { prop: 'Lunches',                     type: 'number', optional: true },
+  under5:     { prop: 'Children under 5',            type: 'number', optional: true }
 };
 
 /** Internal name → Notion property title. */
@@ -232,26 +228,35 @@ function resolveColumns(propertyKeys) {
 let COLUMNS = { db: '', at: 0, map: null };
 
 /* Columns this isolate has already checked or added, so the schema is not
-   fetched again for every discount. */
+   fetched again for every booking. */
 let ENSURED = { db: '', keys: new Set() };
 
-/** Add an optional column to the Notion database if it is not there yet.
- *  The integration needs permission to edit the database for this to work;
- *  if it does not, the caller reports a clear error. */
-async function ensureColumn(env, key) {
+/** Add optional columns to the Notion database if they are not there yet.
+ *  The integration needs permission to edit the database for this to work; if it
+ *  does not, the caller carries on and the columns are simply not written. */
+async function ensureColumns(env, keys) {
   if (ENSURED.db !== env.NOTION_DB) ENSURED = { db: env.NOTION_DB, keys: new Set() };
-  if (ENSURED.keys.has(key)) return;
-  const want = FIELDS[key].prop;
+  const missing = keys.filter(k => !ENSURED.keys.has(k));
+  if (!missing.length) return;
   const db = await notion(env, `/databases/${env.NOTION_DB}`);
-  const exists = Object.keys(db.properties || {}).some(n => norm(n) === norm(want));
-  if (!exists) {
+  const have = new Set(Object.keys(db.properties || {}).map(norm));
+  const add = {};
+  missing.forEach(k => {
+    const want = FIELDS[k].prop;
+    if (!have.has(norm(want))) {
+      add[want] = FIELDS[k].type === 'select'
+        ? { select: { options: [{ name: 'Regular' }, { name: 'Event' }] } }
+        : { number: { format: 'number' } };
+    }
+  });
+  if (Object.keys(add).length) {
     await notion(env, `/databases/${env.NOTION_DB}`, {
       method: 'PATCH',
-      body: JSON.stringify({ properties: { [want]: { number: { format: 'number' } } } })
+      body: JSON.stringify({ properties: add })
     });
     COLUMNS = { db: '', at: 0, map: null };
   }
-  ENSURED.keys.add(key);
+  missing.forEach(k => ENSURED.keys.add(k));
 }
 
 async function columns(env) {
@@ -286,7 +291,8 @@ async function loadStays(env, from, to, excludePageId) {
       {
         or: [
           { property: C.status, select: { equals: 'Confirmed' } },
-          { property: C.status, select: { equals: 'Payment review' } }
+          { property: C.status, select: { equals: 'Payment review' } },
+          { property: C.status, select: { equals: 'Fully Paid' } }
         ]
       },
       { property: C.checkOut, date: { on_or_after: from } }
@@ -446,8 +452,7 @@ async function createBooking(request, env) {
   // Bigger than the A-frame tents can sleep: taken as a request, priced and checked by hand on WhatsApp.
   const large = adults > total * cap;
 
-  const price = bookingPrice(env, nights, adults, childrenFiveToTen, lunches, adults + childrenFiveToTen);
-  const advanceDue = large ? 0 : price.advance;
+  const advanceDue = large ? 0 : advanceFor(env, adults + childrenFiveToTen);
   const tents = Math.max(1, Math.ceil(guests / cap));
 
   if (name.length < 2) return json({ error: 'Please share your name.' }, 400);
@@ -473,9 +478,15 @@ async function createBooking(request, env) {
     childrenFiveToTen > 0 && `Children 5 to 10: ${childrenFiveToTen}`,
     childrenUnder5 > 0 && `Children under 5: ${childrenUnder5}`,
     `Lunches: ${lunches} each`,
-    large ? 'LARGE GROUP: check availability and price on WhatsApp before confirming.' : `Total: ₹${price.total}, balance at check-in: ₹${price.balance}`]
+    large && 'LARGE GROUP: check availability and price on WhatsApp before confirming.']
     .filter(Boolean).join(' · ').slice(0, 900);
   const now = new Date();
+
+  // The price is agreed later (rates change by date), so only the advance is
+  // known now. The owner enters the price per guest from the dashboard, and the
+  // Worker fills in Total amount and Balance at that point.
+  try { await ensureColumns(env, ['total', 'balance', 'price', 'stayPrice', 'visitType', 'discount', 'discountPercent', 'lunches', 'under5']); }
+  catch (err) { console.error('could not add pricing columns', err); }
 
   // The Notion row is what blocks the calendar. No payment gateway involved:
   // the guest pays by UPI and uploads a screenshot, and we file it here.
@@ -493,7 +504,13 @@ async function createBooking(request, env) {
       [C.status]: { select: { name: 'Pending payment' } },
       [C.type]: { select: { name: 'Booking' } },
       [C.advance]: { number: advanceDue },
-      [C.total]: { number: large ? null : price.total },
+      [C.total]: { number: null },
+      [C.balance]: { number: null },
+      [C.price]: { number: null },
+      [C.stayPrice]: { number: null },
+      [C.visitType]: { select: { name: body.visitType === 'event' ? 'Event' : 'Regular' } },
+      [C.lunches]: { number: lunches },
+      [C.under5]: { number: childrenUnder5 },
       [C.notes]: { rich_text: notesText ? [{ text: { content: notesText } }] : [] },
       [C.source]: { select: { name: 'Website' } },
       [C.terms]: { date: { start: now.toISOString() } },
@@ -510,8 +527,8 @@ async function createBooking(request, env) {
     manageUrl: token ? manageUrl(env, reference, token) : '',
     large,
     amount: advanceDue,
-    total: large ? null : price.total,
-    balance: large ? null : price.balance,
+    total: null,
+    balance: null,
     currency: 'INR',
     upi: {
       ...upi(env, advanceDue),
@@ -626,7 +643,6 @@ function readBooking(page, env) {
   const guests = num('guests');
   const cap = env ? capacity(env) : 2;
   const total = num('total');
-  const discountAmount = Math.min(total, Math.max(0, num('discount')));
 
   return {
     pageId: page.id,
@@ -645,7 +661,14 @@ function readBooking(page, env) {
     type: pick(pr, P('type'))?.select?.name || 'Booking',
     advance: num('advance'),
     total,
-    discount: discountAmount,
+    balance: num('balance'),
+    pricePerGuest: num('price'),
+    stayPrice: num('stayPrice'),
+    visitType: text(pick(pr, P('visitType'))?.select?.name).toLowerCase() === 'event' ? 'event' : 'regular',
+    discount: num('discount'),
+    discountPercent: num('discountPercent'),
+    lunches: num('lunches'),
+    under5: num('under5'),
     notes: text(pick(pr, P('notes'))),
     token: text(pick(pr, P('token'))),
     moves: num('moves'),
@@ -900,8 +923,8 @@ async function getBooking(url, env) {
     capacity: capacity(env),
     cutoffHours: cutoffHours(env),
     changeClosesAt: new Date(closesAt).toISOString(),
-    canChange: booking.status === 'Confirmed' && Date.now() < closesAt,
-    canCancel: booking.status === 'Confirmed',
+    canChange: (booking.status === 'Confirmed' || booking.status === 'Fully Paid') && Date.now() < closesAt,
+    canCancel: booking.status === 'Confirmed' || booking.status === 'Fully Paid',
     from, to, nights
   });
 }
@@ -918,7 +941,9 @@ async function rescheduleBooking(request, env) {
   const { page, booking } = found;
 
   if (booking.status === 'Cancelled') return json({ error: 'This booking has already been cancelled.' }, 409, cors);
-  if (booking.status !== 'Confirmed') return json({ error: 'This booking is not confirmed yet.' }, 409, cors);
+  if (booking.status !== 'Confirmed' && booking.status !== 'Fully Paid') {
+    return json({ error: 'This booking is not confirmed yet.' }, 409, cors);
+  }
   if (Date.now() >= changeClosesAt(booking.checkIn, env)) {
     return json({ error: `Dates can only be changed up to ${cutoffHours(env)} hours before check-in. Please message us on WhatsApp.` }, 409, cors);
   }
@@ -982,7 +1007,9 @@ async function cancelBooking(request, env) {
   if (booking.status === 'Cancelled') {
     return json({ ok: true, reference: booking.reference, status: 'Cancelled', already: true }, 200, cors);
   }
-  if (booking.status !== 'Confirmed') return json({ error: 'This booking is not confirmed yet.' }, 409, cors);
+  if (booking.status !== 'Confirmed' && booking.status !== 'Fully Paid') {
+    return json({ error: 'This booking is not confirmed yet.' }, 409, cors);
+  }
 
   const note = [booking.notes, `Cancelled by guest on ${todayIST()}. Advance of ₹${booking.advance} is not refunded.`]
     .filter(Boolean).join(' · ').slice(0, 1800);
@@ -1050,7 +1077,7 @@ function overlapNights(a, b, from, to) {
   return e > s ? nightsBetween(s, e) : 0;
 }
 
-const BLOCKS = ['Confirmed', 'Payment review'];
+const BLOCKS = ['Confirmed', 'Payment review', 'Fully Paid'];
 
 async function buildSummary(env) {
   const today = todayIST();
@@ -1079,7 +1106,7 @@ async function buildSummary(env) {
       if (monthKey(b.checkIn) === key) {
         if (b.status === 'Cancelled') { cancelled++; return; }
         count++;
-        if (b.status === 'Confirmed') { confirmedAdvance += b.advance; if (stayOf(b)) guests += b.guests + b.childrenUnder10; }
+        if (b.status === 'Confirmed' || b.status === 'Fully Paid') { confirmedAdvance += b.advance; if (stayOf(b)) guests += b.guests + b.childrenUnder10; }
         else if (b.status === 'Payment review') reviewAdvance += b.advance;
         else if (b.status === 'Pending payment') pendingAdvance += b.advance;
       }
@@ -1114,7 +1141,7 @@ async function buildSummary(env) {
   const tomorrowDepartures = bookings.filter(b => b.checkOut === tomorrow && stayOf(b) && b.status !== 'Cancelled').length;
 
   const money = bookings.reduce((m, b) => {
-    if (b.status === 'Confirmed') m.confirmed += b.advance;
+    if (b.status === 'Confirmed' || b.status === 'Fully Paid') m.confirmed += b.advance;
     else if (b.status === 'Payment review') m.review += b.advance;
     else if (b.status === 'Pending payment') m.pending += b.advance;
     return m;
@@ -1132,8 +1159,10 @@ async function buildSummary(env) {
       reference: b.reference, name: b.name, phone: b.phone,
       checkIn: b.checkIn, checkOut: b.checkOut, nights: b.nights,
       guests: b.guests, children: b.childrenUnder10, tents: b.tents,
-      status: b.status, advance: b.advance, total: b.total,
-      discount: b.discount, moves: b.moves, notes: b.notes
+      status: b.status, advance: b.advance, total: b.total, balance: b.balance,
+      pricePerGuest: b.pricePerGuest, lunches: b.lunches, under5: b.under5,
+      stayPrice: b.stayPrice, visitType: b.visitType, discount: b.discount, discountPercent: b.discountPercent,
+      moves: b.moves, notes: b.notes
     }));
 
   return {
@@ -1160,8 +1189,9 @@ function slim(b) {
     reference: b.reference, name: b.name, phone: b.phone,
     checkIn: b.checkIn, checkOut: b.checkOut,
     guests: b.guests, children: b.childrenUnder10, tents: b.tents,
-    status: b.status, advance: b.advance, total: b.total,
-    discount: b.discount
+    status: b.status, advance: b.advance, total: b.total, balance: b.balance,
+    pricePerGuest: b.pricePerGuest, lunches: b.lunches, under5: b.under5,
+    stayPrice: b.stayPrice, visitType: b.visitType, discount: b.discount, discountPercent: b.discountPercent
   };
 }
 
@@ -1300,8 +1330,8 @@ async function ownerMonth(request, env) {
         reference: b.reference, name: b.name, phone: b.phone, email: b.email,
         checkIn: b.checkIn, checkOut: b.checkOut, nights: b.nights,
         guests: b.guests, children: b.childrenUnder10, tents: b.tents,
-        status: b.status, total: b.total, discount: b.discount,
-        advance: b.advance
+        status: b.status, total: b.total, balance: b.balance,
+        pricePerGuest: b.pricePerGuest, advance: b.advance
       }));
     return json({ month: key, days: daysInMonth(key), first, last, rows });
   } catch (err) {
@@ -1335,7 +1365,7 @@ function digestText(s) {
     lines.push('Arriving today:');
     s.todayArrivals.forEach(b => {
       const kids = b.children ? `, ${b.children} children` : '';
-      const due = b.total ? Math.max(0, b.total - (b.discount || 0) - (b.advance || 0)) : null;
+      const due = b.total ? (b.status === 'Fully Paid' ? 0 : Math.max(0, b.total - (b.advance || 0))) : null;
       const pay = due === null ? '' : `, advance ${money(b.advance)} paid, balance ${money(due)} to take`;
       lines.push(`• ${b.name}, ${b.guests} guests${kids}, ${b.tents} A-frame tent${b.tents === 1 ? '' : 's'} (${b.reference})${pay}`);
     });
@@ -1376,7 +1406,7 @@ async function ownerStatus(request, env) {
   const reference = clean(body.reference, 40).toUpperCase();
   const status = clean(body.status, 30);
   if (!reference) return json({ error: 'Missing booking reference.' }, 400);
-  if (!['Confirmed', 'Payment review', 'Cancelled'].includes(status)) {
+  if (!['Confirmed', 'Payment review', 'Fully Paid', 'Cancelled'].includes(status)) {
     return json({ error: 'Unknown status.' }, 400);
   }
 
@@ -1385,7 +1415,13 @@ async function ownerStatus(request, env) {
 
   const C = await columns(env);
   const props = { [C.status]: { select: { name: status } } };
-  if (status === 'Confirmed') props[C.paidAt] = { date: { start: new Date().toISOString() } };
+  if (status === 'Confirmed' || status === 'Fully Paid') {
+    props[C.paidAt] = { date: { start: new Date().toISOString() } };
+  }
+  if (status === 'Fully Paid') {
+    try { await ensureColumns(env, ['balance']); } catch (err) { console.error('balance column', err); }
+    props[C.balance] = { number: 0 };
+  }
 
   try { await patchPage(env, page.id, props); }
   catch (err) {
@@ -1395,9 +1431,11 @@ async function ownerStatus(request, env) {
   return json({ ok: true, reference, status });
 }
 
-/** Owner sets a discount amount (rupees) on one booking. Stored in Notion as
- *  the amount, capped at the booking total. */
-async function ownerDiscount(request, env) {
+/** Owner enters the adult price per guest per night. The Worker works out the
+ *  total (children 5–10 at half price, optional lunch at LUNCH_PRICE per person
+ *  per lunch day), then the balance after the advance, and writes all three to
+ *  Notion. Sending an empty price clears the calculation. */
+async function ownerPrice(request, env) {
   if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
   let body;
   try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
@@ -1405,29 +1443,119 @@ async function ownerDiscount(request, env) {
   const reference = clean(body.reference, 40).toUpperCase();
   if (!reference) return json({ error: 'Missing booking reference.' }, 400);
 
-  const raw = body.amount;
-  const amount = raw === '' || raw == null ? 0 : Math.round(Number(raw));
+  const raw = body.price;
+  const empty = raw === '' || raw == null;
+  const price = empty ? 0 : Math.round(Number(raw));
+  if (!empty && (!isFinite(price) || price < 0 || price > 100000)) {
+    return json({ error: 'Price per guest must be between 0 and ₹1,00,000.' }, 400);
+  }
 
   const page = await findPageByReference(env, reference);
   if (!page) return json({ error: 'No booking with that reference.' }, 404);
 
-  const total = Number(pick(page.properties, P('total'))?.number) || 0;
-  if (!isFinite(amount) || amount < 0 || amount > total) {
-    return json({ error: `Discount must be between 0 and the total (₹${total}).` }, 400);
+  try { await ensureColumns(env, ['price', 'stayPrice', 'total', 'balance', 'discount', 'discountPercent']); }
+  catch (err) { console.error('price columns', err); }
+  const C = await columns(env);
+
+  if (!price) {
+    try {
+      await patchPage(env, page.id, {
+        [C.price]: { number: null },
+        [C.stayPrice]: { number: null },
+        [C.total]: { number: null },
+        [C.balance]: { number: null }
+      });
+    } catch (err) {
+      console.error('owner price clear failed', err);
+      return json({ error: 'Notion would not accept that change.' }, 502);
+    }
+    return json({ ok: true, reference, price: null, total: null, balance: null });
   }
 
+  const b = readBooking(page, env);
+  const nights = Math.max(1, b.nights || 1);
+  const under5 = Math.min(b.childrenUnder10, b.under5 || 0);
+  const fiveToTen = Math.max(0, b.childrenUnder10 - under5);
+  const lunchRate = Number(env.LUNCH_PRICE) || 250;
+  const event = b.visitType === 'event';
+  const stay = event ? price : Math.round((b.guests * price + fiveToTen * price / 2) * nights);
+  const lunch = event ? 0 : (b.lunches || 0) * lunchRate * (b.guests + fiveToTen);
+  const total = stay + lunch;
+  const discount = Math.min(total, Math.round(total * (b.discountPercent || 0) / 100));
+  const balance = b.status === 'Fully Paid' ? 0 : Math.max(0, total - discount - (b.advance || 0));
+
   try {
-    await ensureColumn(env, 'discount');
-    const C = await columns(env);
-    await patchPage(env, page.id, { [C.discount]: { number: amount } });
+    await patchPage(env, page.id, {
+      [C.price]: { number: event ? null : price },
+      [C.stayPrice]: { number: event ? price : null },
+      [C.total]: { number: total },
+      [C.discount]: { number: discount },
+      [C.balance]: { number: balance }
+    });
   } catch (err) {
-    console.error('owner discount failed', err);
+    console.error('owner price failed', err);
     return json({
-      error: 'Notion would not accept the discount. Add a Number column named Discount, or let the integration edit the database.'
+      error: 'Notion would not accept the price. Add Number columns named Price per guest, Total amount and Balance, or let the integration edit the database.'
     }, 502);
   }
 
-  return json({ ok: true, reference, discount: amount, total });
+  return json({ ok: true, reference, price, total, discount, balance, advance: b.advance, nights });
+}
+
+/** Owner applies a discount percentage to any booking. */
+async function ownerDiscount(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+  const reference = clean(body.reference, 40).toUpperCase();
+  const percent = body.percent === '' || body.percent == null ? 0 : Number(body.percent);
+  if (!reference || !isFinite(percent) || percent < 0 || percent > 100) return json({ error: 'Discount must be between 0 and 100%.' }, 400);
+  const page = await findPageByReference(env, reference);
+  if (!page) return json({ error: 'No booking with that reference.' }, 404);
+  const b = readBooking(page, env), discount = Math.round((b.total || 0) * percent / 100);
+  const balance = b.status === 'Fully Paid' ? 0 : Math.max(0, (b.total || 0) - discount - (b.advance || 0));
+  const C = await columns(env);
+  try { await ensureColumns(env, ['discount', 'discountPercent']); } catch (err) { console.error('discount columns', err); }
+  try {
+    await patchPage(env, page.id, { [C.discount]: { number: discount }, [C.discountPercent]: { number: percent }, [C.balance]: { number: balance } });
+  } catch (err) { return json({ error: 'Notion would not accept the discount. Add Number columns named Discount and Discount percent.' }, 502); }
+  return json({ ok: true, reference, discount, discountPercent: percent, balance });
+}
+
+/** Marks several bookings Fully Paid in one go. Balance goes to zero. */
+async function ownerFullyPaid(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  const refs = Array.isArray(body.references) ? body.references : [];
+  const list = refs.map(r => clean(r, 40).toUpperCase()).filter(Boolean).slice(0, 100);
+  if (!list.length) return json({ error: 'Select at least one booking.' }, 400);
+
+  try { await ensureColumns(env, ['balance']); }
+  catch (err) { console.error('balance column', err); }
+  const C = await columns(env);
+  const now = new Date().toISOString();
+  const results = [];
+
+  for (const reference of list) {
+    const page = await findPageByReference(env, reference);
+    if (!page) { results.push({ reference, ok: false }); continue; }
+    try {
+      await patchPage(env, page.id, {
+        [C.status]: { select: { name: 'Fully Paid' } },
+        [C.balance]: { number: 0 },
+        [C.paidAt]: { date: { start: now } }
+      });
+      results.push({ reference, ok: true });
+    } catch (err) {
+      console.error('fully paid failed', reference, err);
+      results.push({ reference, ok: false });
+    }
+  }
+
+  const updated = results.filter(r => r.ok).length;
+  return json({ ok: updated > 0, updated, results });
 }
 
 /** Owner takes some A-frame tents out of sale for a run of nights (e.g. booked elsewhere).
@@ -1512,7 +1640,7 @@ async function health(env) {
     capacity: capacity(env),
     advanceSingle: advanceSingle(env),
     advanceGroup: advanceGroup(env),
-    blocks: ['Payment review', 'Confirmed'],
+    blocks: ['Payment review', 'Confirmed', 'Fully Paid'],
     owner: !!env.OWNER_TOKEN,
     notify: clean(env.WA_NOTIFY, 20),
     cutoffHours: cutoffHours(env),

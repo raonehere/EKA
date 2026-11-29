@@ -45,8 +45,9 @@ window.EKA_BOOKING = {
   /* Largest group booked online: 11 tents × 2. Bigger groups message us. */
   maxGuestsOnline: 22,
 
-  /* Prices in rupees. Per head per night includes tent, dinner, breakfast,
-     trekking and campfire. Children 5 to 10 pay half. Under 5 is free. */
+  /* Regular-stay prices in rupees. Per head per night includes tent, dinner,
+     breakfast and campfire. Children 5 to 10 pay half; under 5 is free.
+     Event stays are priced separately and confirmed on WhatsApp. */
   pricing: {
     perHeadPerNight: 1850,
     childHalfPerNight: 925,
