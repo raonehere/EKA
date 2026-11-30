@@ -2,7 +2,8 @@
    Reads the sheet "EKA Forest – Website Content" (tabs: contact, about, stays, gallery, reach, faq, footer;
    columns key | value | notes) and fills elements tagged data-cms="tab.key".
    Journal article bodies use data-cms-body="blog.postN_body" with a simple heading/paragraph/bullet format.
-   The HTML text stays as the fallback: if the fetch fails or a cell is empty, nothing changes. */
+   The HTML text stays as the fallback: if the fetch fails or a cell is empty, nothing changes.
+   If a field already matches the sheet, the DOM is left alone so the copy does not flash. */
 (function () {
   var SHEET_ID = '1SGwnRwcCm8O7QgaROm5XQ4jnb8fO22u_ZLt2iEytGUw';
   // data-cms prefix -> sheet tab title (friendly tab names in the sheet)
@@ -222,6 +223,35 @@
     el.replaceChildren(frag);
   }
 
+  function normText(s) {
+    return String(s || '').replace(/\r\n/g, '\n').replace(/\u00a0/g, ' ')
+      .split('\n').map(function (l) { return l.replace(/[ \t]+/g, ' ').trim(); })
+      .filter(function (l) { return l; })
+      .join('\n');
+  }
+  function elText(el) {
+    var parts = [];
+    function walk(n) {
+      if (n.nodeType === 3) parts.push(n.nodeValue);
+      else if (n.nodeType === 1) {
+        if (n.tagName === 'BR') parts.push('\n');
+        else Array.prototype.forEach.call(n.childNodes, walk);
+      }
+    }
+    walk(el);
+    return parts.join('');
+  }
+  function sameText(el, v) {
+    return normText(elText(el)) === normText(v);
+  }
+  function sameHref(el, next) {
+    try {
+      return new URL(el.href, document.baseURI).href === new URL(next, document.baseURI).href;
+    } catch (e) {
+      return (el.getAttribute('href') || '') === next;
+    }
+  }
+
   function apply(d) {
     var n = 0;
     // Footer Address block removed: never render footer.address from CMS
@@ -230,15 +260,30 @@
     document.querySelectorAll('[data-cms]').forEach(function (el) {
       if (el.getAttribute('data-cms') === 'footer.address') { el.remove(); return; }
       var v = get(el.getAttribute('data-cms')); if (v === undefined) return; n++;
-      if (/[<&]/.test(v)) safeHTML(el, v.replace(/\n/g, '<br>'));
-      else { el.textContent = ''; v.split('\n').forEach(function (line, i) {
-        if (i) el.appendChild(document.createElement('br')); el.appendChild(document.createTextNode(line)); }); }
+      if (/[<&]/.test(v)) {
+        var html = v.replace(/\n/g, '<br>');
+        var tmp = document.createElement(el.tagName);
+        safeHTML(tmp, html);
+        if (normText(elText(el)) === normText(elText(tmp))) return;
+        safeHTML(el, html);
+      } else if (!sameText(el, v)) {
+        el.textContent = '';
+        v.split('\n').forEach(function (line, i) {
+          if (i) el.appendChild(document.createElement('br'));
+          el.appendChild(document.createTextNode(line));
+        });
+      }
     });
     document.querySelectorAll('[data-cms-href]').forEach(function (el) {
-      var v = get(el.getAttribute('data-cms-href')); if (v && /^https?:/.test(v)) el.href = v;
+      var v = get(el.getAttribute('data-cms-href'));
+      if (v && /^https?:/.test(v) && !sameHref(el, v)) el.href = v;
     });
     document.querySelectorAll('[data-cms-mailto]').forEach(function (el) {
-      var v = get(el.getAttribute('data-cms-mailto')); if (v) el.href = 'mailto:' + v.trim();
+      var v = get(el.getAttribute('data-cms-mailto'));
+      if (v) {
+        var next = 'mailto:' + v.trim();
+        if (!sameHref(el, next)) el.href = next;
+      }
     });
     var num = (get('contact.whatsapp_number') || '').replace(/\D/g, '');
     if (num) {
@@ -246,7 +291,7 @@
       document.querySelectorAll('[data-cms-wa]').forEach(function (el) {
         var u = new URL(el.href); u.pathname = '/' + num;
         if (msg && el.getAttribute('data-cms-wa') !== 'keep') u.searchParams.set('text', msg);
-        el.href = u.toString();
+        if (!sameHref(el, u.toString())) el.href = u.toString();
       });
     }
     document.querySelectorAll('[data-cms-img]').forEach(function (el) {
@@ -256,7 +301,15 @@
       if (v.indexOf('assets/') === 0 || v.indexOf('images/') === 0) v = ROOT + v;
       var img = el.tagName === 'IMG' ? el : el.querySelector('img');
       if (img) {
-        img.src = v;
+        try {
+          if (img.getAttribute('src') && new URL(img.src, document.baseURI).href === new URL(v, document.baseURI).href) {
+            // already showing this photo
+          } else {
+            img.src = v;
+          }
+        } catch (e) {
+          img.src = v;
+        }
       } else {
         el.style.backgroundImage = 'url("' + v.replace(/"/g, '%22') + '")';
         el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center';
@@ -265,8 +318,11 @@
       var cap = el.querySelector('span, figcaption'); if (cap) cap.classList.add('visually-hidden');
     });
     document.querySelectorAll('[data-cms-body]').forEach(function (el) {
-      var v = get(el.getAttribute('data-cms-body')); if (v === undefined) return;
-      renderBody(el, v); n++;
+      var v = get(el.getAttribute('data-cms-body')); if (v === undefined) return; n++;
+      var tmp = document.createElement('div');
+      renderBody(tmp, v);
+      if (normText(elText(el)) === normText(elText(tmp))) return;
+      renderBody(el, v);
     });
     document.documentElement.setAttribute('data-cms-loaded', '');
     document.documentElement.setAttribute('data-cms-count', n);  // fields filled from the sheet
