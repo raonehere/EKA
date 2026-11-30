@@ -82,10 +82,8 @@
     sumNights: $('#sum-nights'),
     sumGuests: $('#sum-guests'),
     sumTents: $('#sum-tents'),
-    sumStay: $('#sum-stay'),
     sumLunch: $('#sum-lunch'),
     sumTotal: $('#sum-total'),
-    sumAdvance: $('#sum-advance'),
     sumBalance: $('#sum-balance'),
     advanceDue: $('#advance-due'),
     visitRadios: document.querySelectorAll('input[name="visitType"]'),
@@ -99,7 +97,6 @@
     capacity: $('#capacity-note'),
     payBtn: $('#pay-btn'),
     payLabel: $('#pay-btn-label'),
-    terms: $('#terms'),
     name: $('#name'),
     phone: $('#phone'),
     email: $('#email'),
@@ -440,41 +437,31 @@
     var count = hasRange ? Math.min(parseInt(el.lunches.value, 10) || 0, n) : 0;
 
     if (!chosen) {
-      el.sumStay.textContent = '';
       el.sumLunch.textContent = '';
       el.sumTotal.textContent = hasRange ? 'Next step' : '';
-      el.sumAdvance.textContent = hasRange ? rupees(advanceDue()) : '';
       el.sumBalance.textContent = hasRange ? 'Next step' : '';
       el.advanceDue.textContent = hasRange ? rupees(advanceDue()) : '–';
     } else if (hasRange && n >= 1 && isLarge()) {
-      el.sumStay.textContent = 'On WhatsApp';
       el.sumLunch.textContent = '';
       el.sumTotal.textContent = 'On WhatsApp';
-      el.sumAdvance.textContent = '';
       el.sumBalance.textContent = 'On WhatsApp';
       el.advanceDue.textContent = '–';
     } else if (hasRange && n >= 1) {
       var p = priceFor(n);
       if (regular) {
-        el.sumStay.textContent = rupees(p.stay);
         el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each · ' + rupees(p.lunch) : 'None';
         el.sumTotal.textContent = rupees(p.total);
-        el.sumAdvance.textContent = rupees(p.advance);
         el.sumBalance.textContent = rupees(p.balance);
         el.advanceDue.textContent = rupees(p.advance);
       } else {
-        el.sumStay.textContent = 'On WhatsApp';
         el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each' : 'None';
         el.sumTotal.textContent = 'On WhatsApp';
-        el.sumAdvance.textContent = rupees(advanceDue());
         el.sumBalance.textContent = 'On WhatsApp';
         el.advanceDue.textContent = rupees(advanceDue());
       }
     } else {
-      el.sumStay.textContent = '';
       el.sumLunch.textContent = '';
       el.sumTotal.textContent = '';
-      el.sumAdvance.textContent = '';
       el.sumBalance.textContent = '';
       el.advanceDue.textContent = '–';
     }
@@ -498,7 +485,6 @@
     if (p) p.textContent = msg || '';
     var field = p && p.closest('.field');
     if (field) field.classList.toggle('is-invalid', !!msg);
-    if (name === 'terms') el.terms.closest('.terms').style.color = msg ? '#8c2f1f' : '';
     return !msg;
   }
 
@@ -630,10 +616,6 @@
       bad = checkStep(s);
       if (bad) badStep = s;
     }
-    if (!bad && !el.terms.checked) {
-      setError('terms', 'Please accept the advance terms to continue.');
-      bad = 'terms'; badStep = 4;
-    }
     if (!bad && !validateStay(true)) { bad = 'calendar'; badStep = 1; }
 
     el.formError.hidden = true;
@@ -661,8 +643,7 @@
       name: el.name.value.trim(),
       phone: '+91' + el.phone.value.replace(/\D/g, ''),
       email: el.email.value.trim(),
-      notes: el.notes.value.trim(),
-      termsAccepted: true
+      notes: el.notes.value.trim()
     };
   }
 
@@ -1105,7 +1086,6 @@
     if (t.id === 'name') setError('name', '');
     if (t.id === 'email') setError('email', '');
     if (t.id === 'phone') setError('phone', '');
-    if (t.id === 'terms') setError('terms', '');
   });
 
   /* ---------------- payment panel events --------------------------------- */

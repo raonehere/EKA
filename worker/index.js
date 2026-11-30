@@ -204,7 +204,6 @@ const FIELDS = {
   paidAt:     { prop: 'Paid at',                     type: 'date', optional: true },
   type:       { prop: 'Type',                        type: 'select', optional: true },
   source:     { prop: 'Source',                      type: 'select', optional: true },
-  terms:      { prop: 'Terms accepted',              type: 'date', optional: true },
   total:      { prop: 'Total amount',                type: 'number', optional: true },
   balance:    { prop: 'Balance',                     type: 'number', optional: true },
   price:      { prop: 'Price per guest',             type: 'number', optional: true },
@@ -487,7 +486,6 @@ async function createBooking(request, env) {
   if (name.length < 2) return json({ error: 'Please share your name.' }, 400);
   if (!/^\+91\d{10}$/.test(phone)) return json({ error: 'Enter a 10-digit Indian mobile number.' }, 400);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ error: 'Enter a valid email address.' }, 400);
-  if (body.termsAccepted !== true) return json({ error: 'Please accept the advance terms.' }, 400);
 
   // Live availability check, so a stale calendar cannot double-book a tent.
   if (!large) {
@@ -544,7 +542,6 @@ async function createBooking(request, env) {
       [C.under5]: { number: childrenUnder5 },
       [C.notes]: { rich_text: notesText ? [{ text: { content: notesText } }] : [] },
       [C.source]: { select: { name: 'Website' } },
-      [C.terms]: { date: { start: now.toISOString() } },
       [C.token]: { rich_text: [{ text: { content: token } }] }
     });
   } catch (err) {
