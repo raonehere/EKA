@@ -119,6 +119,7 @@
     payPanel: $('#paypanel'),
     payTag: $('#pay-tag'),
     payAmount: $('#pay-amount'),
+    payApp: $('#pay-app'),
     payUpi: $('#pay-upi-id'),
     payCopy: $('#pay-copy'),
     payRef: $('#pay-ref'),
@@ -729,6 +730,8 @@
 
     el.payRef.textContent = order.reference;
     el.payAmount.textContent = rupees(advanceDue());
+    el.payApp.href = link || '#';
+    el.payApp.hidden = DEMO || !link;
     el.payUpi.textContent = id || 'not set';
     el.payCopy.hidden = !id;
     el.payHold.textContent = NOT_HELD;

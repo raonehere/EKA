@@ -463,7 +463,8 @@ body.is-locked{overflow:hidden}
 .paypanel__upi .linkbtn{font-size:12px}
 .paypanel__ref{margin:4px 0 16px;font:400 15px/1.4 var(--f-head);letter-spacing:.12em;color:var(--brown)}
 .paypanel__app{
-  width:100%;font-family:var(--f-head);font-weight:300;font-size:17px;line-height:42px;
+  display:block;width:100%;margin:0 0 16px;text-align:center;text-decoration:none;
+  font-family:var(--f-head);font-weight:300;font-size:17px;line-height:42px;
   letter-spacing:.12em;text-transform:uppercase;padding:0 18px;
 }
 .paypanel__app[hidden]{display:none}
@@ -505,6 +506,8 @@ body.is-locked{overflow:hidden}
   .paypanel__card{padding:26px 20px 22px;border-radius:22px}
   .paypanel__card .h2{font-size:26px;line-height:34px}
   .paypanel__grid{grid-template-columns:1fr;gap:18px}
+  .paypanel__meta{order:1}
+  .paypanel__qrbox{order:2}
   .paypanel__qr{width:180px;height:180px}
   .paypanel__actions{flex-direction:column;align-items:stretch}
   #pay-upload{justify-content:center}
