@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=6">
+<link rel="stylesheet" href="../../assets/book.css?v=10">
 </head>
 <body>
 
@@ -39,13 +39,13 @@
   <header class="page__head book__head">
     <p class="eyebrow">Book a stay</p>
     <h1 class="h1">Plan your time at EKA</h1>
-    <p class="page__intro">Choose your nights, add your details and reserve with a small advance. We'll confirm the booking on WhatsApp.</p>
+    <p class="page__intro">Choose your nights, add your details and review everything before reserving. We'll confirm the booking on WhatsApp.</p>
   </header>
 
   <div class="book__reassurance" aria-label="Booking information">
-    <p><span aria-hidden="true">01</span> Check availability</p>
-    <p><span aria-hidden="true">02</span> Pay an advance</p>
-    <p><span aria-hidden="true">03</span> Confirmation by WhatsApp</p>
+    <p><span aria-hidden="true">01</span> Choose your nights</p>
+    <p><span aria-hidden="true">02</span> Add your details</p>
+    <p><span aria-hidden="true">03</span> Review before reserving</p>
   </div>
 
   <section class="inclusions" aria-labelledby="inclusions-title">
@@ -58,7 +58,7 @@
       <li>Guided trekking</li>
       <li>Evening campfire</li>
     </ul>
-    <p class="inclusions__note">Optional lunch is ₹250 per person. Children aged 5 to 10 pay half; under 5 is free. Your advance comes off the final bill.</p>
+    <p class="inclusions__note">Optional lunch is ₹250 per person. Children aged 5 to 10 pay half; under 5 is free.</p>
   </section>
 
   <form class="book__layout" id="booking-form" data-step="1" novalidate>
@@ -264,7 +264,7 @@
     <section class="book__main wz-step" data-step="4" id="step-finish" aria-labelledby="step-finish-title" hidden>
       <div class="step__head">
         <span class="step__num" aria-hidden="true">04</span>
-        <h2 class="h2" id="step-finish-title">Anything we should know?</h2>
+        <h2 class="h2" id="step-finish-title">Review your stay</h2>
       </div>
 
       <div class="field">
@@ -300,7 +300,7 @@
           <div><dt>A-frame tents</dt><dd id="sum-tents"></dd></div>
         </dl>
 
-        <dl class="summary__list">
+        <dl class="summary__list summary__payment-details">
           <div><dt>Lunch</dt><dd id="sum-lunch"></dd></div>
           <div><dt>Total</dt><dd id="sum-total"></dd></div>
           <div><dt>Balance</dt><dd id="sum-balance"></dd></div>

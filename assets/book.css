@@ -291,7 +291,10 @@
 
 /* ---------------- FAQ ---------------- */
 .book__faq{margin-top:40px}
+.book__faq .h2{font-size:24px;line-height:32px}
 .book__faq .faq__grid{margin-top:24px}
+.book__faq summary{font-size:16px;line-height:22px}
+.book__faq details p{font-size:14px;line-height:22px}
 
 /* ---------------- paying overlay ---------------- */
 .paying{
@@ -573,9 +576,13 @@ body.is-locked{overflow:hidden}
 .wz-next:hover,.wz-next:focus-visible{background:transparent;color:var(--brown)}
 .wz-hint{margin:0;font-size:13px;line-height:20px;color:var(--brown);opacity:.75;text-align:right}
 
+.book__layout:not([data-step="4"]) .summary__payment-details,
+.book__layout:not([data-step="4"]) .summary__pay,
+.book__layout:not([data-step="4"]) .summary__policy,
 .book__layout:not([data-step="4"]) .wz-final{display:none}
 .book__strip{margin:56px 0 0;min-width:0}
-.book__strip .h2{margin:0 0 18px}
+.book__strip .h2{margin:0 0 18px;font-size:24px;line-height:32px}
+.book__strip .ph__cap{font-size:12px}
 
 @media (max-width:760px){
   .book__reassurance{
