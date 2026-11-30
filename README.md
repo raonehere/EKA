@@ -40,10 +40,11 @@ preview mode (`demo: true`) with sample availability and a simulated payment.
 **Setup: [`docs/booking-setup.md`](docs/booking-setup.md)**, Notion schema, keys,
 Worker deploy, UPI, dashboard, testing.
 
-Tent count, capacity, the two advance amounts and the API URL are in
-`assets/booking-config.js`. The Worker's copy of the inventory is in
-`worker/wrangler.toml` (`UNITS`, `TENT_CAPACITY`, `ADVANCE_SINGLE`, `ADVANCE_GROUP`),
-keep the two in step.
+Tent count, capacity, the regular per-night price, lunch price, the two advance
+amounts and the API URL are in `assets/booking-config.js`. The Worker's copy of
+the inventory and prices is in `worker/wrangler.toml` (`UNITS`, `TENT_CAPACITY`,
+`PRICE_PER_NIGHT`, `LUNCH_PRICE`, `ADVANCE_SINGLE`, `ADVANCE_GROUP`), keep the two
+in step.
 
 ## Content
 

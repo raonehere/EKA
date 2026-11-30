@@ -100,18 +100,40 @@
 .cell__sub{display:block;margin-top:2px;font-size:11.5px;line-height:17px;opacity:.7}
 .cell__sub a{text-decoration:underline;text-underline-offset:2px}
 
-.cell__disc{display:flex;align-items:center;gap:6px;margin-top:7px}
-.cell__disc label{font:400 9px/1 var(--f-head);letter-spacing:.14em;text-transform:uppercase;opacity:.55;white-space:nowrap}
-.cell__disc input{
-  width:74px;font:400 13px/18px var(--f-body);color:var(--brown);
+.booktable__pick{width:28px;padding-right:0}
+.cell__pick{padding-right:0}
+.cell__pick::before{display:none!important}
+.pick{width:16px;height:16px;accent-color:var(--brown);cursor:pointer}
+.cell__edit{display:inline-flex;align-items:center;gap:3px}
+.cell__rupee{font-size:12px;opacity:.55}
+.cell__edit input{
+  width:68px;font:400 13px/18px var(--f-body);color:var(--brown);
   background:rgba(233,237,239,.35);border:1px solid rgba(101,67,48,.32);border-radius:8px;
   padding:3px 6px;text-align:right;-moz-appearance:textfield;
 }
-.cell__disc input::-webkit-outer-spin-button,
-.cell__disc input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.cell__disc input:focus{outline:none;border-color:var(--brown);background:rgba(233,237,239,.85)}
-.cell__disc input:disabled{opacity:.5;cursor:wait}
-.discount-note{margin:0 0 12px}
+.cell__edit input::-webkit-outer-spin-button,
+.cell__edit input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.cell__edit input:focus{outline:none;border-color:var(--brown);background:rgba(233,237,239,.85)}
+.cell__edit input:disabled{opacity:.5;cursor:wait}
+.cell__fixed{display:inline-block;padding-top:3px;font-size:13px;color:var(--brown)}
+.tag{
+  display:inline-block;margin-left:4px;padding:2px 7px;border-radius:999px;
+  font:400 9px/1.5 var(--f-head);letter-spacing:.1em;text-transform:uppercase;vertical-align:1px;
+}
+.tag--regular{background:rgba(101,67,48,.1);color:var(--brown)}
+.tag--event{background:rgba(165,90,28,.14);color:#8c5a12;border:1px solid rgba(165,90,28,.28)}
+.paidbox{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--brown);cursor:pointer}
+.paidbox input{width:16px;height:16px;accent-color:var(--brown);cursor:pointer}
+.bulkbar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+  margin:0 0 14px;padding:10px 14px;border-radius:12px;
+  border:1px solid rgba(101,67,48,.28);background:rgba(233,237,239,.42);
+}
+.bulkbar[hidden]{display:none}
+.bulkbar p{margin:0;font-size:13px;color:var(--brown)}
+.bulkbar .btn{margin-left:auto}
+tr.is-paid .cell__strong{opacity:.62}
+tr.is-paid [data-label="Balance"]{text-decoration:line-through;opacity:.55}
 .cell__actions{white-space:nowrap}
 .booktable__empty{text-align:center;opacity:.6;padding:22px 0}
 
@@ -202,8 +224,12 @@
   }
   .booktable td:first-child{padding-top:0}
   .booktable td[data-label="Guest"]{flex-wrap:wrap}
-  .booktable td[data-label="Guest"] .cell__disc{width:100%;justify-content:flex-end}
+  .booktable td[data-label="Price / guest"],
+  .booktable td[data-label="A-frame tents"],
+  .booktable td[data-label="Advance"]{align-items:center}
+  .booktable td[data-label="Fully paid"]{align-items:center}
   .booktable td.cell__actions{justify-content:flex-end;padding-top:10px!important;white-space:normal}
+  .booktable td.cell__pick{justify-content:flex-end;padding-top:0!important}
   .cell__actions::before{display:none}
 }
 

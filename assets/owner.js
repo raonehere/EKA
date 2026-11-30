@@ -24,12 +24,14 @@
     bars: $('#bars'), arrivals: $('#arrivals'), departures: $('#departures'),
     digest: $('#digest'), digestCopy: $('#digest-copy'), digestSend: $('#digest-send'), digestNote: $('#digest-note'),
     rows: $('#rows'), upcomingNote: $('#upcoming-note'), filter: $('#filter-status'),
+    pickAll: $('#pick-all'), bulkbar: $('#bulkbar'), bulkCount: $('#bulk-count'),
+    bulkPaid: $('#bulk-paid'), bulkClear: $('#bulk-clear'),
     blockForm: $('#block-form'), blockIn: $('#block-in'), blockOut: $('#block-out'),
     blockTents: $('#block-tents'), blockNote: $('#block-note'),
     blockSubmit: $('#block-submit'), blockMsg: $('#block-msg')
   };
 
-  var state = { key: '', data: null, digest: null, busy: false };
+  var state = { key: '', data: null, digest: null, busy: false, selected: {} };
 
   /* ---------------- helpers ---------------------------------------------- */
   function rupees(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
@@ -124,6 +126,7 @@
 
   function render(data) {
     state.data = data;
+    state.selected = {};
     el.gate.hidden = true;
     el.dash.hidden = false;
     el.demoflag.hidden = !DEMO;
@@ -201,7 +204,9 @@
   /* The WhatsApp message sent to a guest from the dashboard. Wording depends on
      where the booking stands. *bold* is WhatsApp's own formatting. */
   function guestMessage(b) {
-    var balance = Math.max(0, (Number(b.total) || 0) - (Number(b.discount) || 0) - (Number(b.advance) || 0));
+    var total = Number(b.total) || 0;
+    var balance = b.fullyPaid ? 0 : Math.max(0, total - (Number(b.advance) || 0));
+    var event = b.visitType === 'event';
     var lines = ['Hi ' + (b.name || '') + ',', 'This is EKA Forest.', ''];
 
     if (b.status === 'Confirmed') {
@@ -221,14 +226,19 @@
     lines.push('• Guests: ' + b.guests + (b.guests === 1 ? ' adult' : ' adults') +
       (b.children ? ' + ' + b.children + (b.children === 1 ? ' child' : ' children') : ''));
     lines.push('• A-frame tents: ' + b.tents);
+    lines.push('• Stay type: ' + (event ? 'Event' : 'Regular'));
 
-    if (b.total) {
+    if (total) {
       lines.push('');
       lines.push('*Bill*');
-      lines.push('• Total: ' + rupees(b.total));
-      if (b.discount) lines.push('• Discount: -' + rupees(b.discount));
+      lines.push('• Total: ' + rupees(total));
       lines.push('• Advance paid: ' + rupees(b.advance));
-      lines.push('• *Balance, pay on arrival: ' + rupees(balance) + '*');
+      if (b.fullyPaid) lines.push('• *Fully paid*');
+      else lines.push('• *Balance, pay on arrival: ' + rupees(balance) + '*');
+    } else if (event) {
+      lines.push('');
+      lines.push('*Event booking*');
+      lines.push('We will calculate your total and balance and send them on WhatsApp. Your advance comes off the final bill.');
     }
 
     if (b.status !== 'Confirmed') {
@@ -250,36 +260,69 @@
     return lines.join('\n');
   }
 
+  function typeTag(b) {
+    var event = b.visitType === 'event';
+    return '<span class="tag tag--' + (event ? 'event' : 'regular') + '">' + (event ? 'Event' : 'Regular') + '</span>';
+  }
+
+  function balanceOf(b) {
+    if (b.fullyPaid) return 0;
+    return Math.max(0, (Number(b.total) || 0) - (Number(b.advance) || 0));
+  }
+
   function paintRows(all) {
     var v = el.filter ? el.filter.value : '';
     var rows = all.filter(function (b) { return !v || b.status === v; });
     el.rows.innerHTML = '';
+    var visible = {};
+
     if (!rows.length) {
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="8" class="booktable__empty">No bookings in the next month.</td>';
+      tr.innerHTML = '<td colspan="11" class="booktable__empty">No bookings in the next month.</td>';
       el.rows.appendChild(tr);
+      state.selected = {};
+      updateBulk();
       return;
     }
+
     rows.forEach(function (b) {
-      var tr = document.createElement('tr');
-      tr.className = 'status-' + String(b.status).toLowerCase().replace(/\s+/g, '-');
+      visible[b.reference] = true;
+      var row = document.createElement('tr');
+      row.setAttribute('data-ref', b.reference);
+      row.className = 'status-' + String(b.status).toLowerCase().replace(/\s+/g, '-') + (b.fullyPaid ? ' is-paid' : '');
       var link = waLink(b.phone, guestMessage(b));
-      var disc = Number(b.discount) || 0;
-      var balance = Math.max(0, (Number(b.total) || 0) - (Number(b.discount) || 0) - (Number(b.advance) || 0));
-      tr.innerHTML =
+      var event = b.visitType === 'event';
+      var total = Number(b.total) || 0;
+      var balance = balanceOf(b);
+      var price = Number(b.pricePerGuest) || (event ? 0 : 1850);
+      var checked = state.selected[b.reference] ? ' checked' : '';
+
+      row.innerHTML =
+        '<td class="cell__pick" data-label=""><input type="checkbox" class="pick" data-pick="' + escapeHTML(b.reference) + '"' + checked +
+          ' aria-label="Select ' + escapeHTML(b.name || 'this booking') + '"></td>' +
         '<td data-label="Dates"><span class="cell__strong">' + shortDay(b.checkIn) + ' → ' + shortDay(b.checkOut) + '</span>' +
           '<span class="cell__sub">' + nights(b.checkIn, b.checkOut) + ' nights</span></td>' +
         '<td data-label="Guest"><span class="cell__strong">' + escapeHTML(b.name || '') + '</span>' +
           '<span class="cell__sub">' + b.guests + (b.guests === 1 ? ' guest' : ' guests') +
-          (b.children ? ' + ' + b.children + ' children' : '') + '</span>' +
-          '<span class="cell__disc"><label>Discount ₹</label>' +
-            '<input type="number" min="0" max="' + (Number(b.total) || 0) + '" step="1" inputmode="numeric" placeholder="0"' +
-            ' value="' + (disc ? disc : '') + '" data-discount="' + escapeHTML(b.reference) + '"' +
-            ' aria-label="Discount amount in rupees for ' + escapeHTML(b.name || 'this booking') + '"></span></td>' +
-        '<td data-label="A-frame tents">' + b.tents + '</td>' +
-        '<td data-label="Advance">' + rupees(b.advance) + '</td>' +
-        '<td data-label="Discount" data-discount-amt="' + escapeHTML(b.reference) + '">' + (b.discount ? rupees(b.discount) : '—') + '</td>' +
-        '<td data-label="Balance" data-balance="' + escapeHTML(b.reference) + '">' + (b.total ? rupees(balance) : '—') + '</td>' +
+          (b.children ? ' + ' + b.children + ' children' : '') + ' · ' + typeTag(b) + '</span></td>' +
+        '<td data-label="A-frame tents"><span class="cell__edit">' +
+          '<input type="number" min="1" max="' + (state.data ? state.data.units : 11) + '" step="1" inputmode="numeric"' +
+          ' value="' + b.tents + '" data-tents="' + escapeHTML(b.reference) + '"' +
+          ' aria-label="A-frame tents for ' + escapeHTML(b.name || 'this booking') + '"></span></td>' +
+        '<td data-label="Advance"><span class="cell__edit"><span class="cell__rupee">₹</span>' +
+          '<input type="number" min="0" max="100000" step="1" inputmode="numeric" value="' + (Number(b.advance) || 0) + '"' +
+          ' data-advance="' + escapeHTML(b.reference) + '" aria-label="Advance paid by ' + escapeHTML(b.name || 'this booking') + '"></span></td>' +
+        '<td data-label="Price / guest">' + (event
+          ? '<span class="cell__edit"><span class="cell__rupee">₹</span>' +
+            '<input type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="Set price"' +
+            ' value="' + (price ? price : '') + '" data-price="' + escapeHTML(b.reference) + '"' +
+            ' aria-label="Agreed price per guest for ' + escapeHTML(b.name || 'this booking') + '"></span>'
+          : '<span class="cell__fixed">' + rupees(price) + '</span>') + '</td>' +
+        '<td data-label="Total" data-total="' + escapeHTML(b.reference) + '">' + (total ? rupees(total) : '—') + '</td>' +
+        '<td data-label="Balance" data-balance="' + escapeHTML(b.reference) + '">' + (total ? rupees(balance) : '—') + '</td>' +
+        '<td data-label="Fully paid"><label class="paidbox"><input type="checkbox" data-paid="' + escapeHTML(b.reference) + '"' +
+          (b.fullyPaid ? ' checked' : '') + ' aria-label="Fully paid for ' + escapeHTML(b.name || 'this booking') + '">' +
+          '<span>' + (b.fullyPaid ? 'Paid' : 'No') + '</span></label></td>' +
         '<td data-label="Status"><span class="chip chip--' + String(b.status).toLowerCase().replace(/\s+/g, '-') + '">' +
           statusLabel(b.status) + '</span></td>' +
         '<td class="cell__actions" data-label="Do">' +
@@ -287,8 +330,25 @@
           (b.status !== 'Confirmed' ? '<button class="chipbtn" data-act="Confirmed" data-ref="' + escapeHTML(b.reference) + '">Confirm</button>' : '') +
           '<button class="chipbtn chipbtn--quiet" data-act="Cancelled" data-ref="' + escapeHTML(b.reference) + '">Cancel</button>' +
         '</td>';
-      el.rows.appendChild(tr);
+      el.rows.appendChild(row);
     });
+
+    Object.keys(state.selected).forEach(function (reference) {
+      if (!visible[reference]) delete state.selected[reference];
+    });
+    updateBulk();
+  }
+
+  function updateBulk() {
+    var count = Object.keys(state.selected).length;
+    if (el.bulkbar) el.bulkbar.hidden = count === 0;
+    if (el.bulkCount) el.bulkCount.textContent = String(count);
+    if (el.pickAll) {
+      var boxes = el.rows.querySelectorAll('input[data-pick]');
+      var checked = el.rows.querySelectorAll('input[data-pick]:checked');
+      el.pickAll.checked = boxes.length > 0 && checked.length === boxes.length;
+      el.pickAll.indeterminate = checked.length > 0 && checked.length < boxes.length;
+    }
   }
 
   if (el.filter) el.filter.addEventListener('change', function () { if (state.data) paintRows(state.data.upcoming); });
@@ -327,18 +387,28 @@
     }).then(function () { busy(false); });
   });
 
-  /* ---------------- discount ---------------------------------------------- */
+  /* ---------------- inline booking edits ---------------------------------- */
 
-  /* Redraws the money cells for one row after a discount change. */
+  function findBooking(reference) {
+    return (state.data && state.data.upcoming || []).find(function (x) { return x.reference === reference; });
+  }
+
+  /* Redraws the money and paid cells for one row after an edit. */
   function paintRowMoney(b) {
-    var cell = el.rows.querySelector('[data-discount-amt="' + b.reference + '"]');
-    if (cell) cell.textContent = b.discount ? rupees(b.discount) : '—';
+    var total = el.rows.querySelector('[data-total="' + b.reference + '"]');
+    if (total) total.textContent = b.total ? rupees(b.total) : '—';
     var bal = el.rows.querySelector('[data-balance="' + b.reference + '"]');
-    if (bal) {
-      var due = Math.max(0, (Number(b.total) || 0) - (Number(b.discount) || 0) - (Number(b.advance) || 0));
-      bal.textContent = b.total ? rupees(due) : '—';
+    if (bal) bal.textContent = b.total ? rupees(balanceOf(b)) : '—';
+
+    var row = el.rows.querySelector('tr[data-ref="' + b.reference + '"]');
+    if (row) row.classList.toggle('is-paid', !!b.fullyPaid);
+    var paid = el.rows.querySelector('input[data-paid="' + b.reference + '"]');
+    if (paid) {
+      paid.checked = !!b.fullyPaid;
+      var label = paid.parentElement && paid.parentElement.querySelector('span');
+      if (label) label.textContent = b.fullyPaid ? 'Paid' : 'No';
     }
-    /* The WhatsApp message carries the bill, so its link is rebuilt too. */
+
     var msg = waLink(b.phone, guestMessage(b));
     if (msg) {
       var links = document.querySelectorAll('[data-wa="' + b.reference + '"]');
@@ -346,45 +416,202 @@
     }
   }
 
-  el.rows.addEventListener('change', function (e) {
-    var input = e.target.closest ? e.target.closest('input[data-discount]') : null;
-    if (!input || !state.data || state.busy) return;
+  function postBooking(path, payload) {
+    return fetch(API + path + '?k=' + encodeURIComponent(state.key), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok) throw new Error(body.error || 'Could not save that change.');
+        return body;
+      });
+    });
+  }
 
-    var reference = input.getAttribute('data-discount');
-    var b = state.data.upcoming.find(function (x) { return x.reference === reference; });
-    if (!b) return;
-
-    var amt = Math.round(Number(input.value));
-    if (!isFinite(amt) || amt < 0) amt = 0;
-    var cap = Number(b.total) || 0;
-    if (amt > cap) amt = cap;
-    input.value = amt ? amt : '';
+  function savePrice(input, b) {
+    var raw = input.value.trim();
+    var price = raw === '' ? 0 : Math.round(Number(raw));
+    if (!isFinite(price) || price < 0 || price > 100000) {
+      window.alert('Price per guest must be between 0 and ₹1,00,000.');
+      input.value = b.pricePerGuest || '';
+      return;
+    }
 
     if (DEMO) {
-      b.discount = amt;
+      b.pricePerGuest = price;
+      b.total = Math.round(b.guests * price * (b.nights || 1));
+      b.balance = Math.max(0, b.total - (Number(b.advance) || 0));
       paintRowMoney(b);
       return;
     }
 
     input.disabled = true;
-    fetch(API + '/owner/discount?k=' + encodeURIComponent(state.key), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ reference: reference, amount: amt })
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (body) {
-        if (!res.ok) throw new Error(body.error || 'Could not save that discount.');
-        return body;
-      });
-    }).then(function (body) {
-      b.discount = body.discount;
-      if (typeof body.total === 'number') b.total = body.total;
+    postBooking('/owner/price', { reference: b.reference, price: raw === '' ? '' : price })
+      .then(function (body) {
+        b.pricePerGuest = Number(body.price) || 0;
+        b.total = Number(body.total) || 0;
+        b.balance = Number(body.balance) || 0;
+        paintRowMoney(b);
+      })
+      .catch(function (err) {
+        window.alert(err.message);
+        input.value = b.pricePerGuest || '';
+      })
+      .then(function () { input.disabled = false; });
+  }
+
+  function saveAdvance(input, b) {
+    var advance = Math.round(Number(input.value) || 0);
+    if (!isFinite(advance) || advance < 0 || advance > 100000) {
+      window.alert('Advance must be between 0 and ₹1,00,000.');
+      input.value = b.advance || 0;
+      return;
+    }
+    input.value = advance;
+
+    if (DEMO) {
+      b.advance = advance;
+      b.balance = Math.max(0, (Number(b.total) || 0) - advance);
       paintRowMoney(b);
-    }).catch(function (err) {
-      window.alert(err.message);
-      input.value = b.discount ? b.discount : '';
-    }).then(function () { input.disabled = false; });
+      return;
+    }
+
+    input.disabled = true;
+    postBooking('/owner/update', { reference: b.reference, advance: advance })
+      .then(function (body) {
+        b.advance = Number(body.advance) || 0;
+        b.balance = Number(body.balance) || 0;
+        paintRowMoney(b);
+      })
+      .catch(function (err) {
+        window.alert(err.message);
+        input.value = b.advance || 0;
+      })
+      .then(function () { input.disabled = false; });
+  }
+
+  function saveTents(input, b) {
+    var tents = Math.floor(Number(input.value) || 0);
+    var max = state.data ? state.data.units : 11;
+    if (!(tents >= 1 && tents <= max)) {
+      window.alert('A-frame tents must be between 1 and ' + max + '.');
+      input.value = b.tents;
+      return;
+    }
+
+    if (DEMO) {
+      b.tents = tents;
+      return;
+    }
+
+    input.disabled = true;
+    postBooking('/owner/update', { reference: b.reference, tents: tents })
+      .then(function (body) { b.tents = Number(body.tents) || tents; })
+      .catch(function (err) {
+        window.alert(err.message);
+        input.value = b.tents;
+      })
+      .then(function () { input.disabled = false; });
+  }
+
+  function savePaid(input, b) {
+    var paid = !!input.checked;
+    if (DEMO) {
+      b.fullyPaid = paid;
+      paintRowMoney(b);
+      return;
+    }
+
+    input.disabled = true;
+    postBooking('/owner/update', { reference: b.reference, fullyPaid: paid })
+      .then(function () {
+        b.fullyPaid = paid;
+        paintRowMoney(b);
+      })
+      .catch(function (err) {
+        window.alert(err.message);
+        input.checked = !!b.fullyPaid;
+      })
+      .then(function () { input.disabled = false; });
+  }
+
+  el.rows.addEventListener('change', function (e) {
+    var input = e.target;
+    if (!input || !state.data || state.busy) return;
+
+    if (input.hasAttribute('data-pick')) {
+      var pickRef = input.getAttribute('data-pick');
+      if (input.checked) state.selected[pickRef] = true;
+      else delete state.selected[pickRef];
+      updateBulk();
+      return;
+    }
+
+    var reference = input.getAttribute('data-price') || input.getAttribute('data-advance') ||
+      input.getAttribute('data-tents') || input.getAttribute('data-paid');
+    if (!reference) return;
+    var b = findBooking(reference);
+    if (!b) return;
+
+    if (input.hasAttribute('data-price')) savePrice(input, b);
+    else if (input.hasAttribute('data-advance')) saveAdvance(input, b);
+    else if (input.hasAttribute('data-tents')) saveTents(input, b);
+    else if (input.hasAttribute('data-paid')) savePaid(input, b);
   });
+
+  if (el.pickAll) {
+    el.pickAll.addEventListener('change', function () {
+      var boxes = el.rows.querySelectorAll('input[data-pick]');
+      for (var i = 0; i < boxes.length; i++) {
+        boxes[i].checked = el.pickAll.checked;
+        var reference = boxes[i].getAttribute('data-pick');
+        if (el.pickAll.checked) state.selected[reference] = true;
+        else delete state.selected[reference];
+      }
+      updateBulk();
+    });
+  }
+
+  if (el.bulkClear) {
+    el.bulkClear.addEventListener('click', function () {
+      state.selected = {};
+      paintRows(state.data ? state.data.upcoming : []);
+    });
+  }
+
+  if (el.bulkPaid) {
+    el.bulkPaid.addEventListener('click', function () {
+      var refs = Object.keys(state.selected);
+      if (!refs.length || state.busy) return;
+      if (DEMO) {
+        refs.forEach(function (reference) {
+          var b = findBooking(reference);
+          if (b) b.fullyPaid = true;
+        });
+        state.selected = {};
+        paintRows(state.data.upcoming);
+        return;
+      }
+
+      el.bulkPaid.disabled = true;
+      busy(true, 'Marking fully paid…');
+      postBooking('/owner/fully-paid', { references: refs })
+        .then(function (body) {
+          (body.updated || refs).forEach(function (reference) {
+            var b = findBooking(reference);
+            if (b) b.fullyPaid = true;
+          });
+          state.selected = {};
+          paintRows(state.data.upcoming);
+        })
+        .catch(function (err) { window.alert(err.message); })
+        .then(function () {
+          el.bulkPaid.disabled = false;
+          busy(false);
+        });
+    });
+  }
 
   /* ---------------- reduce availability ----------------------------------- */
 
@@ -494,7 +721,7 @@
       out.push('');
       out.push('Arriving today:');
       s.todayArrivals.forEach(function (b) {
-        var due = b.total ? Math.max(0, (Number(b.total) || 0) - (Number(b.discount) || 0) - (Number(b.advance) || 0)) : null;
+        var due = b.fullyPaid ? 0 : (b.total ? Math.max(0, (Number(b.total) || 0) - (Number(b.advance) || 0)) : null);
         var pay = due === null ? '' : ', advance ' + rupees(b.advance) + ' paid, balance ' + rupees(due) + ' to take';
         out.push('• ' + b.name + ', ' + b.guests + ' guests, ' + b.tents + ' A-frame tent' + (b.tents === 1 ? '' : 's') + ' (' + b.reference + ')' + pay);
       });
@@ -525,10 +752,10 @@
     }
 
     var upcoming = [
-      { reference: 'EKA-261119-A1B2', name: 'Meera Nair', phone: '919000000001', checkIn: t, checkOut: plus(2), nights: 2, guests: 2, children: 0, tents: 1, status: 'Confirmed', advance: 1480, total: 7400, discount: 0, moves: 0, notes: '' },
-      { reference: 'EKA-261120-C3D4', name: 'Arjun & family', phone: '919000000002', checkIn: t, checkOut: plus(3), nights: 3, guests: 4, children: 2, tents: 2, status: 'Payment review', advance: 3330, total: 16650, discount: 1665, moves: 1, notes: '' },
-      { reference: 'EKA-261122-E5F6', name: 'Lena Fischer', phone: '491700000003', checkIn: plus(4), checkOut: plus(7), nights: 3, guests: 1, children: 0, tents: 1, status: 'Confirmed', advance: 1110, total: 11100, discount: 555, moves: 0, notes: '' },
-      { reference: 'EKA-261125-G7H8', name: 'Ravi Kumar', phone: '919000000004', checkIn: plus(7), checkOut: plus(9), nights: 2, guests: 3, children: 0, tents: 2, status: 'Pending payment', advance: 2220, total: 11100, discount: 0, moves: 2, notes: '' }
+      { reference: 'EKA-261119-A1B2', name: 'Meera Nair', phone: '919000000001', checkIn: t, checkOut: plus(2), nights: 2, guests: 2, children: 0, tents: 1, status: 'Confirmed', advance: 1480, total: 7400, balance: 5920, pricePerGuest: 1850, visitType: 'regular', fullyPaid: false, moves: 0, notes: '' },
+      { reference: 'EKA-261120-C3D4', name: 'Arjun & family', phone: '919000000002', checkIn: t, checkOut: plus(3), nights: 3, guests: 4, children: 2, tents: 2, status: 'Payment review', advance: 3330, total: 16650, balance: 13320, pricePerGuest: 1850, visitType: 'regular', fullyPaid: false, moves: 1, notes: '' },
+      { reference: 'EKA-261122-E5F6', name: 'Lena Fischer', phone: '491700000003', checkIn: plus(4), checkOut: plus(7), nights: 3, guests: 1, children: 0, tents: 1, status: 'Confirmed', advance: 1000, total: 0, balance: 0, pricePerGuest: 0, visitType: 'event', fullyPaid: false, moves: 0, notes: '' },
+      { reference: 'EKA-261125-G7H8', name: 'Ravi Kumar', phone: '919000000004', checkIn: plus(7), checkOut: plus(9), nights: 2, guests: 3, children: 0, tents: 2, status: 'Pending payment', advance: 2220, total: 11100, balance: 8880, pricePerGuest: 1850, visitType: 'regular', fullyPaid: true, moves: 2, notes: '' }
     ];
 
     var arrive = upcoming.filter(function (b) { return b.checkIn === t; });

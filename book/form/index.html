@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=4">
+<link rel="stylesheet" href="../../assets/book.css?v=5">
 </head>
 <body>
 
@@ -48,15 +48,16 @@
   </div>
 
   <section class="inclusions" aria-labelledby="inclusions-title">
-    <p class="inclusions__price"><span class="inclusions__amount">₹1,850</span> <span class="inclusions__per">per person, per night</span></p>
     <h2 class="inclusions__title" id="inclusions-title">Everything below is included</h2>
     <ul class="inclusions__list">
-      <li>A-frame tent for the night</li>
-      <li>Dinner and breakfast</li>
+      <li>A-frame tent with bedding</li>
+      <li>Home-style dinner and breakfast</li>
+      <li>Shared washrooms with hot water</li>
+      <li>Garden and terrace access</li>
       <li>Guided trekking</li>
-      <li>Campfire</li>
+      <li>Evening campfire</li>
     </ul>
-    <p class="inclusions__note">Optional lunch: ₹250 per person, added below if you want it. Children aged 5 to 10 pay half (₹925). Under 5 is free. Your advance comes off the bill, and you pay the rest at the camp.</p>
+    <p class="inclusions__note">Optional lunch is ₹250 per person. Children aged 5 to 10 pay half; under 5 is free. Your advance comes off the final bill.</p>
   </section>
 
   <form class="book__layout" id="booking-form" data-step="1" novalidate>
@@ -64,8 +65,8 @@
     <!-- ============ PROGRESS ============ -->
     <nav class="book__main wz-progress" aria-label="Booking steps">
       <ol class="wz-progress__list">
-        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Nights</span></li>
-        <li class="wz-progress__item" data-step="2"><span class="wz-progress__num">2</span><span class="wz-progress__label">Guests &amp; details</span></li>
+        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Guests &amp; nights</span></li>
+        <li class="wz-progress__item" data-step="2"><span class="wz-progress__num">2</span><span class="wz-progress__label">Your details</span></li>
         <li class="wz-progress__item" data-step="3"><span class="wz-progress__num">3</span><span class="wz-progress__label">ID proof</span></li>
         <li class="wz-progress__item" data-step="4"><span class="wz-progress__num">4</span><span class="wz-progress__label">Notes &amp; reserve</span></li>
       </ol>
@@ -75,8 +76,43 @@
     <section class="book__main wz-step" data-step="1" id="step-dates" aria-labelledby="step-dates-title">
       <div class="step__head">
         <span class="step__num" aria-hidden="true">01</span>
-        <h2 class="h2" id="step-dates-title">Choose your nights</h2>
+        <h2 class="h2" id="step-dates-title">Who's coming, and when</h2>
       </div>
+
+      <fieldset class="field-row">
+        <legend class="fieldset-legend">Who's coming</legend>
+        <div class="field">
+          <label for="adults">Adults aged 11 and over</label>
+          <input id="adults" name="adults" type="number" inputmode="numeric" min="1" step="1" value="2" required autocomplete="off">
+          <p class="field__hint">An A-frame tent sleeps two, and a solo guest still gets a whole one.</p>
+          <p class="field__err" data-err-for="adults"></p>
+        </div>
+        <div class="field">
+          <label for="children">Children aged 5 to 10</label>
+          <select id="children" name="children">
+            <option value="0" selected>0</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+          <p class="field__hint">Half price.</p>
+        </div>
+        <div class="field">
+          <label for="infants">Children under 5</label>
+          <select id="infants" name="infants">
+            <option value="0" selected>0</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+          <p class="field__hint">Free, and they share your A-frame tent.</p>
+        </div>
+      </fieldset>
 
       <p class="book__capacity" id="capacity-note" aria-live="polite"></p>
 
@@ -129,43 +165,8 @@
     <section class="book__main wz-step" data-step="2" id="step-you" aria-labelledby="step-you-title" hidden>
       <div class="step__head">
         <span class="step__num" aria-hidden="true">02</span>
-        <h2 class="h2" id="step-you-title">Guests &amp; your details</h2>
+        <h2 class="h2" id="step-you-title">Your details</h2>
       </div>
-
-      <fieldset class="field-row">
-        <legend class="fieldset-legend">Guests</legend>
-        <div class="field">
-          <label for="adults">Adults aged 11 and over</label>
-          <input id="adults" name="adults" type="number" inputmode="numeric" min="1" step="1" value="2" required autocomplete="off">
-          <p class="field__hint">An A-frame tent sleeps two, and a solo guest still gets a whole one.</p>
-          <p class="field__err" data-err-for="adults"></p>
-        </div>
-        <div class="field">
-          <label for="children">Children aged 5 to 10</label>
-          <select id="children" name="children">
-            <option value="0" selected>0</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-          </select>
-          <p class="field__hint">Half price, ₹925 per night.</p>
-        </div>
-        <div class="field">
-          <label for="infants">Children under 5</label>
-          <select id="infants" name="infants">
-            <option value="0" selected>0</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </select>
-          <p class="field__hint">Free, and they share your A-frame tent.</p>
-        </div>
-      </fieldset>
 
       <div class="field">
         <label for="name">Full name</label>
@@ -192,6 +193,26 @@
         </div>
       </div>
 
+      <fieldset class="visit-type" id="visit-type-field">
+        <legend class="fieldset-legend">What kind of visit is this?</legend>
+        <label class="choice">
+          <input type="radio" name="visitType" value="regular" required>
+          <span class="choice__body">
+            <span class="choice__title">A regular stay</span>
+            <span class="choice__hint">The usual per-night rate. Children aged 5 to 10 pay half.</span>
+          </span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="visitType" value="event">
+          <span class="choice__body">
+            <span class="choice__title">I'm attending an event</span>
+            <span class="choice__hint">Event pricing is confirmed on WhatsApp.</span>
+          </span>
+        </label>
+        <p class="field__err" data-err-for="visitType"></p>
+        <p class="visit-note" id="visit-note" hidden>Pay the advance now to hold your dates. We'll calculate the total for your group and the balance after your advance, then send both on WhatsApp. The advance comes off the final bill.</p>
+      </fieldset>
+
       <div class="field">
         <label for="lunches">Lunches for each person</label>
         <select id="lunches" name="lunches">
@@ -207,7 +228,7 @@
           <option value="9">9</option>
           <option value="10">10</option>
         </select>
-        <p class="field__hint">₹250 per person for each lunch, up to one a night. Dinner, breakfast, trekking and campfire are already included in the ₹1,850 per head per night.</p>
+        <p class="field__hint">₹250 per person for each lunch, up to one a night. Dinner, breakfast, trekking and campfire are already included.</p>
       </div>
 
       <div class="wz-nav">
@@ -283,7 +304,7 @@
           <div><dt>Lunch</dt><dd id="sum-lunch"></dd></div>
           <div><dt>Total</dt><dd id="sum-total"></dd></div>
           <div><dt>Advance now</dt><dd id="sum-advance"></dd></div>
-          <div hidden><dt>Balance at EKA Forest</dt><dd id="sum-balance"></dd></div>
+          <div><dt>Balance</dt><dd id="sum-balance"></dd></div>
         </dl>
 
         <div class="summary__pay">
@@ -351,13 +372,13 @@
         </details>
         <details>
           <summary>How many people can come?</summary>
-          <p>We have eleven A-frame tents and each sleeps two. A couple shares one, but a solo guest still gets a whole tent, so three people need two. Children under 5 are free and share your A-frame tent. Children aged 5 to 10 pay half, and everyone 11 or older pays the full ₹1,850 per night. Dinner, breakfast, trekking and campfire are included. Groups larger than 22 adults can still send a request. We check availability and send the price on WhatsApp before anything is confirmed.</p>
+          <p>We have eleven A-frame tents and each sleeps two. A couple shares one, but a solo guest still gets a whole tent, so three people need two. Children under 5 are free and share your A-frame tent. Children aged 5 to 10 pay half, and everyone 11 or older pays the full rate. Dinner, breakfast, trekking and campfire are included. Groups larger than 22 adults can still send a request. We check availability and send the price on WhatsApp before anything is confirmed.</p>
         </details>
       </div>
       <div class="faq__col">
         <details>
           <summary>What's included in the stay?</summary>
-          <p>An A-frame tent with bedding, access to the shared washrooms with hot water, the garden and terrace, and the campfire in the evening. Meals are home-style and served on request, tell us in the notes if you'd like them.</p>
+          <p>An A-frame tent with bedding, access to the shared washrooms with hot water, the garden and terrace, guided trekking, and the campfire in the evening. Home-style dinner and breakfast are included. Tell us in the notes if you'd like lunch.</p>
         </details>
         <details>
           <summary>When will my booking be confirmed?</summary>
@@ -425,7 +446,7 @@
       <div><dt>Advance</dt><dd id="confirm-paid"></dd></div>
     </dl>
 
-    <p class="confirm__next">We'll message you on WhatsApp within a few hours with confirmation and the map pin. The balance is paid when you arrive.</p>
+    <p class="confirm__next" id="confirm-next">We'll message you on WhatsApp within a few hours with confirmation and the map pin. The balance is paid when you arrive.</p>
 
     <p class="confirm__manage" id="confirm-manage-wrap">
       Need to move your dates or cancel? Keep this private link , 
@@ -503,9 +524,9 @@
 
 <script src="../../assets/main.js" defer></script>
 <script src="../../assets/lightbox.js" defer></script>
-<script src="../../assets/booking-config.js?v=6"></script>
+<script src="../../assets/booking-config.js?v=7"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=10" defer></script>
+<script src="../../assets/book.js?v=11" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

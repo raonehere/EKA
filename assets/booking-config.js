@@ -13,7 +13,7 @@ window.EKA_BOOKING = {
 
   /* true  = show demo availability and a simulated payment (safe for review)
      false = use the live API above; guests pay the advance by UPI */
-  demo: false,
+  demo: true,
 
   /* Advance in rupees: one guest pays the first amount, two or more the second. */
   advanceSingle: 1000,

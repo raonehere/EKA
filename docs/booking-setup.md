@@ -76,18 +76,28 @@ and a booking still saves.
 | `Type` | Select | `Booking` / `Blocked` |
 | `Source` | Select | `Website` / `WhatsApp` / `Manual` |
 | `Terms accepted` | Date | **time on**, proof the guest accepted the advance terms |
-| `Total amount` | Number | the full price for the stay, before any discount |
-| `Discount` | Number | a **rupee amount**, typed beside the guest's name on the dashboard. It is deducted from `Total amount` and cannot be more than it |
+| `Stay type` | Select | `Regular` or `Event`, chosen by the guest on the details step |
+| `Price per guest` | Number | the agreed price per guest. Regular stays start at `1850`; event stays are filled in by the owner |
+| `Total amount` | Number | the full price for the stay |
+| `Balance` | Number | `Total amount` minus `Advance` |
+| `Fully paid` | Checkbox | an owner-only note for when the balance has been settled. It does not change the price, advance or balance |
+| `Lunches` | Number | lunches per person, used when the owner recalculates a booking |
+| `Children under 5` | Number | free children, so the 5-to-10 half rate can be worked out |
 
-`Discount` is the rupee amount to deduct, not a percentage. The dashboard shows
-the amount, and the guest's balance is `Total amount` minus `Discount` minus the
-advance. On the first save the Worker tries to add the `Discount` column itself;
-if Notion does not allow that, add a number column named `Discount` by hand and
-it will be used from then on.
+`Total amount` and `Balance` are written by the Worker when the booking is made
+for a regular stay. For an event stay the guest pays the advance, `Total amount`
+and `Balance` stay empty until the owner types the agreed `Price per guest` in
+the dashboard. The Worker then calculates both:
 
-Earlier versions of the dashboard saved a percentage in this column. If any old
-rows still hold a small number such as `10`, clear it and type the rupee amount
-instead, or the guest will be shown a ₹10 discount.
+```
+stay  = (adults × price per guest + children 5–10 × half price) × nights
+lunch = lunches per person × (adults + children 5–10) × ₹250
+total = stay + lunch
+balance = total − advance
+```
+
+On the first save the Worker tries to add the optional columns itself; if Notion
+does not allow that, add them by hand with the types above.
 
 There is no `Nights` column: the Worker works the nights out from the two dates.
 
@@ -187,6 +197,8 @@ every guest who reaches the payment step.
    | `ALLOWED_ORIGINS` | Text | `https://ekaforest.com,https://www.ekaforest.com` |
    | `UNITS` | Text | `11` |
    | `TENT_CAPACITY` | Text | `2` |
+   | `PRICE_PER_NIGHT` | Text | `1850`, regular-stay price per adult per night |
+   | `LUNCH_PRICE` | Text | `250`, optional lunch per person per day |
    | `ADVANCE_SINGLE` | Text | `1000`, advance for one guest |
    | `ADVANCE_GROUP` | Text | `2000`, advance for two or more guests |
    | `CHANGE_CUTOFF_HOURS` | Text | `48` (optional) |
