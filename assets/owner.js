@@ -294,7 +294,7 @@
       var event = b.visitType === 'event';
       var total = Number(b.total) || 0;
       var balance = balanceOf(b);
-      var price = Number(b.pricePerGuest) || (event ? 0 : 1850);
+      var price = Number(b.pricePerGuest) || (event ? 0 : (cfg.pricing && cfg.pricing.perHeadPerNight) || 1850);
       var checked = state.selected[b.reference] ? ' checked' : '';
 
       row.innerHTML =
@@ -312,12 +312,10 @@
         '<td data-label="Advance"><span class="cell__edit"><span class="cell__rupee">₹</span>' +
           '<input type="number" min="0" max="100000" step="1" inputmode="numeric" value="' + (Number(b.advance) || 0) + '"' +
           ' data-advance="' + escapeHTML(b.reference) + '" aria-label="Advance paid by ' + escapeHTML(b.name || 'this booking') + '"></span></td>' +
-        '<td data-label="Price / guest">' + (event
-          ? '<span class="cell__edit"><span class="cell__rupee">₹</span>' +
-            '<input type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="Set price"' +
-            ' value="' + (price ? price : '') + '" data-price="' + escapeHTML(b.reference) + '"' +
-            ' aria-label="Agreed price per guest for ' + escapeHTML(b.name || 'this booking') + '"></span>'
-          : '<span class="cell__fixed">' + rupees(price) + '</span>') + '</td>' +
+        '<td data-label="Price / guest"><span class="cell__edit"><span class="cell__rupee">₹</span>' +
+          '<input type="number" min="0" max="100000" step="1" inputmode="numeric" placeholder="Set price"' +
+          ' value="' + (price ? price : '') + '" data-price="' + escapeHTML(b.reference) + '"' +
+          ' aria-label="Agreed price per guest for ' + escapeHTML(b.name || 'this booking') + '"></span></td>' +
         '<td data-label="Total" data-total="' + escapeHTML(b.reference) + '">' + (total ? rupees(total) : '—') + '</td>' +
         '<td data-label="Balance" data-balance="' + escapeHTML(b.reference) + '">' + (total ? rupees(balance) : '—') + '</td>' +
         '<td data-label="Fully paid"><label class="paidbox"><input type="checkbox" data-paid="' + escapeHTML(b.reference) + '"' +
