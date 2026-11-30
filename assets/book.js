@@ -61,7 +61,8 @@
     focusDate: TODAY,
     order: null,
     paid: false,
-    busy: false
+    busy: false,
+    visitType: ''
   };
 
   /* ---------------- elements -------------------------------------------- */
@@ -87,6 +88,9 @@
     sumAdvance: $('#sum-advance'),
     sumBalance: $('#sum-balance'),
     advanceDue: $('#advance-due'),
+    visitRadios: document.querySelectorAll('input[name="visitType"]'),
+    visitNote: $('#visit-note'),
+    confirmNext: $('#confirm-next'),
     adults: $('#adults'),
     children: $('#children'),
     infants: $('#infants'),
@@ -223,6 +227,7 @@
     var first = new Date(y, m, 1);
     var offset = (first.getDay() + 6) % 7;             // Monday-first
     var days = new Date(y, m + 1, 0).getDate();
+    var need = tentsNeeded();
     var cells = [];
 
     for (var i = 0; i < offset; i++) {
@@ -234,6 +239,7 @@
       var free = freeOn(date);
       var past = date < TODAY;
       var full = free !== null && free <= 0;
+      var short = free !== null && free > 0 && free < need;
       var unknown = free === null;
       var cls = 'day';
       var label = parse(date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -242,7 +248,11 @@
       if (past) { cls += ' day--past'; stateText = 'past date'; }
       else if (unknown) { cls += ' day--unknown'; stateText = 'availability unknown'; }
       else if (full) { cls += ' day--full'; stateText = 'fully booked'; }
-      else {
+      else if (short) {
+        cls += ' day--few';
+        stateText = free + (free === 1 ? ' A-frame tent free' : ' A-frame tents free') +
+          ', your group needs ' + need;
+      } else {
         cls += free <= 2 ? ' day--few' : ' day--open';
         stateText = free + (free === 1 ? ' A-frame tent free' : ' A-frame tents free');
       }
@@ -313,15 +323,29 @@
     return { stay: stay, lunch: lunch, total: total, advance: due, balance: total - due };
   }
   /* One paying guest pays ₹1,000, two or more pay ₹2,000. Under-5s are free
-     and do not count towards the advance. */
+     and do not count towards the advance. A regular stay's advance never
+     exceeds its total; an event's total is confirmed later on WhatsApp. */
   function advanceFor(total) {
     var heads = paying() + under10();
-    return Math.min(total, heads > 1 ? ADVANCE_GROUP : ADVANCE_SINGLE);
+    var due = heads > 1 ? ADVANCE_GROUP : ADVANCE_SINGLE;
+    return total == null ? due : Math.min(total, due);
   }
   /* The advance due right now, worked out from the form so the page never shows a stale figure. */
   function advanceDue() {
-    if (!state.start || !state.end) return 0;
-    return priceFor(diffDays(state.start, state.end)).advance;
+    if (!state.start || !state.end || isLarge()) return 0;
+    var total = state.visitType === 'regular' ? priceFor(diffDays(state.start, state.end)).total : null;
+    return advanceFor(total);
+  }
+  function setVisitType(type) {
+    if (type !== 'regular' && type !== 'event') return;
+    state.visitType = type;
+    if (!state.paid) {
+      state.order = null;
+      el.payBtn.disabled = false;
+    }
+    setError('visitType', '');
+    if (el.visitNote) el.visitNote.hidden = type !== 'event';
+    updateSummary();
   }
   function tentsNeeded() {
     if (!PER_TENT) return 1;
@@ -348,11 +372,12 @@
     var n = diffDays(a, b);
     if (n < MIN_NIGHTS) return { ok: false, reason: 'Pick at least ' + MIN_NIGHTS + ' night.' };
     if (n > MAX_NIGHTS) return { ok: false, reason: 'Stays are limited to ' + MAX_NIGHTS + ' nights. Message us for longer.' };
-    var nights = nightsOf(a, b), minFree = 99;
+    var nights = nightsOf(a, b), minFree = 99, need = tentsNeeded();
     for (var i = 0; i < nights.length; i++) {
       var f = freeOn(nights[i]);
       if (f === null) return { ok: false, reason: 'Those dates are outside the booking window.' };
       if (f <= 0) return { ok: false, reason: 'One of those nights is already full.' };
+      if (f < need) return { ok: false, reason: 'Not enough A-frame tents free for your group on one of those nights.' };
       if (f < minFree) minFree = f;
     }
     return { ok: true, minFree: minFree };
@@ -362,15 +387,18 @@
     var free = freeOn(date);
     if (free === null || date < TODAY) return;
     var isFull = free <= 0;
+    var short = free > 0 && free < tentsNeeded();
 
     // Starting a stay on a sold-out night is impossible; but a sold-out night can
     // still be a check-out day, because check-out nights are not occupied.
     if (!state.start || (state.start && state.end)) {
       if (isFull) { hint('That night is full. Pick another check-in date.', 'bad'); return; }
+      if (short) { hint('Not enough A-frame tents free for your group that night. Pick another check-in.', 'bad'); return; }
       state.start = date; state.end = null; state.hover = null;
       hint('Now pick your check-out date.');
     } else if (date <= state.start) {
       if (isFull) { hint('That night is full. Pick another check-in date.', 'bad'); return; }
+      if (short) { hint('Not enough A-frame tents free for your group that night. Pick another check-in.', 'bad'); return; }
       state.start = date; state.end = null;
       hint('Now pick your check-out date.');
     } else {
@@ -405,24 +433,43 @@
     el.sumNights.textContent = hasRange ? plural(n, 'night') : '';
     el.sumGuests.textContent = guestLine();
     el.sumTents.textContent = (hasRange || state.start) && !isLarge() ? plural(tentsNeeded(), 'A-frame tent') : '';
-    el.sumBalance.parentElement.hidden = step < 2;
+    el.sumBalance.parentElement.hidden = false;
 
-    if (hasRange && n >= 1 && isLarge()) {
+    var chosen = !!state.visitType;
+    var regular = state.visitType === 'regular';
+    var count = hasRange ? Math.min(parseInt(el.lunches.value, 10) || 0, n) : 0;
+
+    if (!chosen) {
+      el.sumStay.textContent = '';
+      el.sumLunch.textContent = '';
+      el.sumTotal.textContent = hasRange ? 'Next step' : '';
+      el.sumAdvance.textContent = hasRange ? rupees(advanceDue()) : '';
+      el.sumBalance.textContent = hasRange ? 'Next step' : '';
+      el.advanceDue.textContent = hasRange ? rupees(advanceDue()) : '–';
+    } else if (hasRange && n >= 1 && isLarge()) {
       el.sumStay.textContent = 'On WhatsApp';
       el.sumLunch.textContent = '';
       el.sumTotal.textContent = 'On WhatsApp';
       el.sumAdvance.textContent = '';
-      el.sumBalance.textContent = '';
+      el.sumBalance.textContent = 'On WhatsApp';
       el.advanceDue.textContent = '–';
     } else if (hasRange && n >= 1) {
       var p = priceFor(n);
-      el.sumStay.textContent = rupees(p.stay);
-      var count = Math.min(parseInt(el.lunches.value, 10) || 0, n);
-      el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each · ' + rupees(p.lunch) : 'None';
-      el.sumTotal.textContent = rupees(p.total);
-      el.sumAdvance.textContent = rupees(p.advance);
-      el.sumBalance.textContent = rupees(p.balance);
-      el.advanceDue.textContent = rupees(p.advance);
+      if (regular) {
+        el.sumStay.textContent = rupees(p.stay);
+        el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each · ' + rupees(p.lunch) : 'None';
+        el.sumTotal.textContent = rupees(p.total);
+        el.sumAdvance.textContent = rupees(p.advance);
+        el.sumBalance.textContent = rupees(p.balance);
+        el.advanceDue.textContent = rupees(p.advance);
+      } else {
+        el.sumStay.textContent = 'On WhatsApp';
+        el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each' : 'None';
+        el.sumTotal.textContent = 'On WhatsApp';
+        el.sumAdvance.textContent = rupees(advanceDue());
+        el.sumBalance.textContent = 'On WhatsApp';
+        el.advanceDue.textContent = rupees(advanceDue());
+      }
     } else {
       el.sumStay.textContent = '';
       el.sumLunch.textContent = '';
@@ -459,7 +506,7 @@
 
   function validateStay(showHint) {
     if (!state.start) {
-      el.capacity.textContent = 'Pick your nights above and we\'ll work out how many A-frame tents you need.';
+      el.capacity.textContent = 'Pick how many are coming above, then choose your nights.';
       el.capacity.className = 'book__capacity';
       return false;
     }
@@ -505,19 +552,16 @@
     }
 
     if (n === 1) {
-      if (!state.start || !state.end) {
-        hint('Choose your check-in and check-out dates first.', 'bad');
-        first = 'calendar';
-      }
+      fail('adults', paying() ? '' : 'At least one adult is needed.');
+      if (!first && !validateStay(true)) first = 'calendar';
     }
 
     if (n === 2) {
-      fail('adults', paying() ? '' : 'At least one paying guest is needed.');
-      if (!first && !validateStay(true)) first = 'adults';
       fail('name', el.name.value.trim().length < 2 ? 'Please tell us your name.' : '');
       fail('phone', el.phone.value.replace(/\D/g, '').length === 10 ? '' : 'Enter a 10-digit Indian mobile number.');
       var mail = el.email.value.trim();
       fail('email', !mail || EMAIL_RE.test(mail) ? '' : 'Enter a valid email address.');
+      fail('visitType', state.visitType ? '' : 'Choose whether this is a regular stay or an event.');
     }
 
     if (n === 3) {
@@ -530,6 +574,14 @@
   }
 
   function focusField(name) {
+    if (name === 'visitType') {
+      var radio = document.querySelector('input[name="visitType"]');
+      if (radio) {
+        radio.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        try { radio.focus({ preventScroll: true }); } catch (e) {}
+      }
+      return;
+    }
     if (name === 'calendar') {
       var day = el.grid.querySelector('.day[data-date]:not([disabled])');
       if (day) day.focus({ preventScroll: true });
@@ -602,6 +654,7 @@
       childrenUnder10: under10() + under5(),
       childrenUnder5: under5(),
       childrenFiveToTen: under10(),
+      visitType: state.visitType,
       lunches: Math.min(parseInt(el.lunches.value, 10) || 0, diffDays(state.start, state.end) || 0),
       guests: paying(),
       tents: tentsNeeded(),
@@ -892,11 +945,18 @@
       document.getElementById('confirm-title').textContent = 'We\'re checking your payment';
     }
 
+    if (el.confirmNext) {
+      el.confirmNext.textContent = state.visitType === 'event'
+        ? "We'll message you on WhatsApp within a few hours with confirmation, the total for your group, the balance after your advance, and the map pin."
+        : "We'll message you on WhatsApp within a few hours with confirmation and the map pin. The balance is paid when you arrive.";
+    }
+
     if (opts.large) {
       el.confirmTag.textContent = 'Request received';
       el.confirmTag.style.background = '#6b5a45';
       el.confirmLead.textContent = 'Thanks. Groups this size need a quick check first. We will look at availability for your dates and send you the price on WhatsApp. Nothing is charged yet.';
       el.confirmPaid.textContent = 'On WhatsApp';
+      if (el.confirmNext) el.confirmNext.textContent = "We'll check availability and send your total and balance on WhatsApp.";
       document.getElementById('confirm-title').textContent = 'We have your request';
     }
 
@@ -998,12 +1058,14 @@
   el.adults.addEventListener('input', function () {
     updateSummary();
     setError('adults', '');
+    render();
     if (state.start && state.end) validateStay(false);
   });
   el.adults.addEventListener('blur', function () {
     var v = parseInt(this.value, 10);
     if (!v || v < 1) this.value = '1';
     updateSummary();
+    render();
     if (state.start && state.end) validateStay(false);
   });
   el.children.addEventListener('change', function () {
@@ -1012,6 +1074,12 @@
   });
   el.infants.addEventListener('change', updateSummary);
   el.lunches.addEventListener('change', updateSummary);
+
+  Array.prototype.forEach.call(el.visitRadios, function (radio) {
+    radio.addEventListener('change', function () {
+      if (this.checked) setVisitType(this.value);
+    });
+  });
 
   el.phone.addEventListener('input', function () {
     this.value = this.value.replace(/\D/g, '').slice(0, 10);
