@@ -291,7 +291,6 @@
       row.setAttribute('data-ref', b.reference);
       row.className = 'status-' + String(b.status).toLowerCase().replace(/\s+/g, '-') + (b.fullyPaid ? ' is-paid' : '');
       var link = waLink(b.phone, guestMessage(b));
-      var event = b.visitType === 'event';
       var total = Number(b.total) || 0;
       var balance = balanceOf(b);
       var price = Number(b.pricePerGuest) || (event ? 0 : (cfg.pricing && cfg.pricing.perHeadPerNight) || 1850);
