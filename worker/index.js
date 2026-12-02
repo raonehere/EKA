@@ -1190,6 +1190,20 @@ function staffMissing(env) {
   }, 503);
 }
 
+function staffErrorMessage(err, fallback) {
+  const status = Number(err && err.status) || 0;
+  if (status === 401 || status === 403) {
+    return 'Notion refused access. Share the EKA Staff page with the integration and allow insert content.';
+  }
+  if (status === 404) {
+    return 'The EKA Staff page or a database was not found. Check NOTION_STAFF_PARENT_PAGE_ID and share the page with the integration.';
+  }
+  if (status === 429) {
+    return 'Notion is rate-limiting requests. Wait a moment and try again.';
+  }
+  return fallback;
+}
+
 async function notionStaff(env, path, init = {}) {
   return notionWith(staffToken(env), path, init);
 }
@@ -1472,7 +1486,7 @@ async function ownerStaff(request, env) {
     return json({ month: key, label: monthLabel(key), first, last, workers: summary, entries, totals });
   } catch (err) {
     console.error('owner staff failed', err);
-    return json({ error: 'Could not read the staff ledger from Notion.' }, 502);
+    return json({ error: staffErrorMessage(err, 'Could not read the staff ledger from Notion.') }, 502);
   }
 }
 
@@ -1491,7 +1505,7 @@ async function ownerStaffWorker(request, env) {
     return json({ ok: true, worker: staffWorkerOut(page) });
   } catch (err) {
     console.error('owner staff worker failed', err);
-    return json({ error: 'Could not save that worker in Notion.' }, 502);
+    return json({ error: staffErrorMessage(err, 'Could not save that worker in Notion.') }, 502);
   }
 }
 
@@ -1509,7 +1523,7 @@ async function ownerStaffEntry(request, env) {
     return json({ ok: true, entry: page ? staffEntryOut(page) : null });
   } catch (err) {
     console.error('owner staff entry failed', err);
-    return json({ error: 'Could not save that entry in Notion.' }, 502);
+    return json({ error: staffErrorMessage(err, 'Could not save that entry in Notion.') }, 502);
   }
 }
 
@@ -1541,7 +1555,7 @@ async function ownerStaffDelete(request, env) {
     return json({ ok: true });
   } catch (err) {
     console.error('owner staff delete failed', err);
-    return json({ error: 'Could not delete that row in Notion.' }, 502);
+    return json({ error: staffErrorMessage(err, 'Could not delete that row in Notion.') }, 502);
   }
 }
 
@@ -1590,7 +1604,7 @@ async function ownerStaffImport(request, env) {
     return json({ ok: true, workers: savedWorkers, entries: savedEntries, skipped });
   } catch (err) {
     console.error('owner staff import failed', err);
-    return json({ error: 'Could not import into Notion.' }, 502);
+    return json({ error: staffErrorMessage(err, 'Could not import into Notion.') }, 502);
   }
 }
 
