@@ -381,22 +381,60 @@ Open **Staff** from the dashboard, or go to `/owner/staff/`. This is a separate
 ledger for workers, wages, leave and payments. It is owner-only and does not
 touch the bookings database.
 
-The first time, connect a Cloudflare D1 database:
+The staff ledger lives in Notion, in two databases under the **EKA Staff** page:
+**Workers** and **Staff log**. The Worker reads and writes them with the same
+Notion integration as bookings.
 
-```
-cd worker
-wrangler d1 create eka-staff
-```
+1. Create the **EKA Staff** page, then the two databases with the properties
+   listed below.
+2. Open the page as a full page → `•••` → **Connections** → connect the
+   integration.
+3. Copy each database's ID from its URL (the 32-character code before `?v=`)
+   and set them in `worker/wrangler.toml`:
 
-Copy the `database_id` it prints into `worker/wrangler.toml`, uncomment the
-`[[d1_databases]]` block, then deploy:
+   ```toml
+   NOTION_STAFF_WORKERS_DB = "…"
+   NOTION_STAFF_LOG_DB = "…"
+   ```
 
-```
-wrangler deploy
-```
+4. Deploy:
 
-The Worker creates the tables on the first staff request. Until then the page
-shows a setup message.
+   ```
+   wrangler deploy
+   ```
+
+The token is the existing `NOTION_TOKEN` secret. If staff uses its own
+integration, set `NOTION_STAFF_TOKEN` instead and share the page with that
+integration.
+
+**Workers database properties**
+
+| Property | Type | Notes |
+|---|---|---|
+| Name | Title | the person’s name |
+| Role | Text | Cook, gardener, manager… |
+| Pay type | Select | Daily wage, Salaried, Monthly wage |
+| Rate | Number | per day for Daily wage, per month otherwise |
+| Phone | Phone | |
+| Active | Checkbox | |
+| Start date | Date | |
+| Notes | Text | |
+
+**Staff log database properties**
+
+| Property | Type | Notes |
+|---|---|---|
+| Entry | Title | a short label such as `Ramesh · 2026-12-01 · Work` |
+| Worker | Relation | points to one row in Workers |
+| Date | Date | |
+| Type | Select | Work, Salary, Extra work, Leave, Advance, Payment |
+| Days | Number | |
+| Hours | Number | |
+| Amount | Number | rupees |
+| Note | Text | |
+
+The Worker fills `Entry` for you. Keep the property names exactly as above;
+renaming a column in Notion breaks the page until the Worker is updated.
 
 **Workers.** Add each person once with a pay type and rate:
 

@@ -74,10 +74,10 @@
     return rupees(w.rate) + (w.payType === 'daily' ? ' / day' : ' / month');
   }
   function findWorker(id) {
-    return (state.data && state.data.workers || []).filter(function (w) { return w.id === Number(id); })[0] || null;
+    return (state.data && state.data.workers || []).filter(function (w) { return String(w.id) === String(id); })[0] || null;
   }
   function findEntry(id) {
-    return (state.data && state.data.entries || []).filter(function (e) { return e.id === Number(id); })[0] || null;
+    return (state.data && state.data.entries || []).filter(function (e) { return String(e.id) === String(id); })[0] || null;
   }
 
   /* ---------------- API --------------------------------------------------- */
@@ -296,8 +296,8 @@
   function saveEntry(e) {
     e.preventDefault();
     var payload = {
-      id: Number(el.entryId.value) || 0,
-      workerId: Number(el.entryWorker.value) || 0,
+      id: el.entryId.value || '',
+      workerId: el.entryWorker.value || '',
       date: el.entryDate.value || todayISO(),
       type: el.entryType.value,
       days: num(el.entryDays.value),
@@ -362,7 +362,7 @@
   function saveWorker(e) {
     e.preventDefault();
     var payload = {
-      id: Number(el.workerId.value) || 0,
+      id: el.workerId.value || '',
       name: el.workerName.value.trim(),
       role: el.workerRole.value.trim(),
       payType: el.workerPayType.value,
@@ -395,14 +395,14 @@
     if (!window.confirm('Delete ' + w.name + ' and all their entries? This cannot be undone.')) return;
 
     if (DEMO) {
-      state.data.workers = state.data.workers.filter(function (x) { return x.id !== Number(id); });
-      state.data.entries = state.data.entries.filter(function (x) { return x.workerId !== Number(id); });
+      state.data.workers = state.data.workers.filter(function (x) { return String(x.id) !== String(id); });
+      state.data.entries = state.data.entries.filter(function (x) { return String(x.workerId) !== String(id); });
       recalcDemo(state.data);
       render();
       return;
     }
 
-    apiPost('/owner/staff/delete', { kind: 'worker', id: Number(id) })
+    apiPost('/owner/staff/delete', { kind: 'worker', id: id })
       .then(load)
       .catch(function (err) { window.alert(err.message); });
   }
@@ -411,13 +411,13 @@
     if (!window.confirm('Delete this entry?')) return;
 
     if (DEMO) {
-      state.data.entries = state.data.entries.filter(function (x) { return x.id !== Number(id); });
+      state.data.entries = state.data.entries.filter(function (x) { return String(x.id) !== String(id); });
       recalcDemo(state.data);
       render();
       return;
     }
 
-    apiPost('/owner/staff/delete', { kind: 'entry', id: Number(id) })
+    apiPost('/owner/staff/delete', { kind: 'entry', id: id })
       .then(load)
       .catch(function (err) { window.alert(err.message); });
   }
@@ -444,7 +444,7 @@
     var data = state.data || { workers: [], entries: [] };
     var rows = [['worker', 'pay_type', 'role', 'rate', 'date', 'type', 'days', 'hours', 'amount', 'note']];
     data.workers.forEach(function (w) {
-      var entries = data.entries.filter(function (e) { return e.workerId === w.id; });
+      var entries = data.entries.filter(function (e) { return String(e.workerId) === String(w.id); });
       if (!entries.length) {
         rows.push([w.name, w.payType, w.role, w.rate, '', '', '', '', '', w.notes]);
         return;

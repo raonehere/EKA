@@ -18,11 +18,9 @@ CHANGE_CUTOFF_HOURS = "48"
 UPI_ID = "eka.82200883@hdfcbank"
 UPI_NAME = "EKA"
 
-# Staff ledger (owner only). Create it once:
-#   wrangler d1 create eka-staff
-# then uncomment this block, paste the database_id, and run `wrangler deploy`.
-# The Worker creates the tables on its first staff request.
-# [[d1_databases]]
-# binding = "STAFF_DB"
-# database_name = "eka-staff"
-# database_id = "REPLACE_WITH_DATABASE_ID"
+# Staff ledger (owner only), stored in two Notion databases.
+# Share the "EKA Staff" page with the integration, then paste the two database
+# IDs here and deploy. The token is NOTION_TOKEN, or NOTION_STAFF_TOKEN if staff
+# uses its own integration (set it with `wrangler secret put NOTION_STAFF_TOKEN`).
+# NOTION_STAFF_WORKERS_DB = ""
+# NOTION_STAFF_LOG_DB = ""
