@@ -1,0 +1,802 @@
+/* EKA Forest, staff & wages (owner only).
+   Reads and writes the Worker's staff ledger. Preview mode uses sample data. */
+
+(function () {
+  'use strict';
+
+  var cfg = window.EKA_BOOKING || {};
+  var API = String(cfg.apiBase || '').replace(/\/$/, '');
+  var DEMO = !API;
+  var KEY_STORE = 'eka-owner-key';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var el = {
+    gate: $('#gate'), gateForm: $('#gate-form'), gateKey: $('#gate-key'), gateError: $('#gate-error'),
+    dash: $('#dash'), month: $('#staff-month'), refresh: $('#staff-refresh'),
+    exportBtn: $('#staff-export'), importInput: $('#staff-import'), signout: $('#staff-signout'),
+    range: $('#staff-range'), demo: $('#staff-demo'), loading: $('#staff-loading'),
+    error: $('#staff-error'),
+    kWorkers: $('#k-workers'), kWorkersNote: $('#k-workers-note'),
+    kDays: $('#k-days'), kLeave: $('#k-leave'),
+    kEarned: $('#k-earned'), kPaid: $('#k-paid'),
+    kBalance: $('#k-balance'), kBalanceNote: $('#k-balance-note'),
+    workers: $('#staff-workers'), addWorker: $('#staff-add-worker'),
+    entryTitle: $('#entry-title'), entryForm: $('#staff-entry-form'),
+    entryId: $('#entry-id'), entryWorker: $('#entry-worker'), entryDate: $('#entry-date'),
+    entryType: $('#entry-type'), entryDays: $('#entry-days'), entryHours: $('#entry-hours'),
+    entryAmount: $('#entry-amount'), entryNote: $('#entry-note'),
+    entrySave: $('#entry-save'), entryCancel: $('#entry-cancel'), entryHint: $('#entry-hint'),
+    workerPanel: $('#worker-panel'), workerTitle: $('#worker-title'), workerForm: $('#worker-form'),
+    workerId: $('#worker-id'), workerName: $('#worker-name'), workerRole: $('#worker-role'),
+    workerPayType: $('#worker-pay-type'), workerRate: $('#worker-rate'), workerPhone: $('#worker-phone'),
+    workerStart: $('#worker-start'), workerActive: $('#worker-active'), workerNotes: $('#worker-notes'),
+    workerSave: $('#worker-save'), workerCancel: $('#worker-cancel'), workerHint: $('#worker-hint'),
+    entries: $('#staff-entries'), entriesNote: $('#entries-note'), entriesEmpty: $('#entries-empty'),
+    pageLoading: $('#loading')
+  };
+  if (!el.dash) return;
+
+  var state = { key: '', month: '', data: null, busy: false };
+
+  /* ---------------- helpers ---------------------------------------------- */
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function rupees(n) {
+    n = Math.round(Number(n) || 0);
+    return (n < 0 ? '−' : '') + '₹' + new Intl.NumberFormat('en-IN').format(Math.abs(n));
+  }
+  function todayISO() {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+  }
+  function currentMonth() { return todayISO().slice(0, 7); }
+  function daysInMonth(key) {
+    var p = key.split('-').map(Number);
+    return new Date(p[0], p[1], 0).getDate();
+  }
+  function monthTitle(key) {
+    var p = key.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  }
+  function typeLabel(type) {
+    return { work: 'Work', salary: 'Salary', extra: 'Extra work', leave: 'Leave', advance: 'Advance', payment: 'Payment' }[type] || type;
+  }
+  function payLabel(type) {
+    return { daily: 'Daily wage', salaried: 'Salaried', monthly: 'Monthly wage' }[type] || 'Daily wage';
+  }
+  function rateLabel(w) {
+    return rupees(w.rate) + (w.payType === 'daily' ? ' / day' : ' / month');
+  }
+  function findWorker(id) {
+    return (state.data && state.data.workers || []).filter(function (w) { return w.id === Number(id); })[0] || null;
+  }
+  function findEntry(id) {
+    return (state.data && state.data.entries || []).filter(function (e) { return e.id === Number(id); })[0] || null;
+  }
+
+  /* ---------------- API --------------------------------------------------- */
+  function readJson(res) {
+    return res.json().catch(function () { return {}; }).then(function (body) {
+      if (res.status === 404) throw new Error('key');
+      if (!res.ok) throw new Error(body.error || 'Request failed.');
+      return body;
+    });
+  }
+  function apiGet(path) {
+    var sep = path.indexOf('?') >= 0 ? '&' : '?';
+    return fetch(API + path + sep + 'k=' + encodeURIComponent(state.key), {
+      headers: { accept: 'application/json' }
+    }).then(readJson);
+  }
+  function apiPost(path, body) {
+    return fetch(API + path + '?k=' + encodeURIComponent(state.key), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(readJson);
+  }
+
+  function setLoading(on) {
+    el.loading.hidden = !on;
+    if (el.pageLoading) el.pageLoading.hidden = !on;
+  }
+  function showError(msg) {
+    el.error.textContent = msg || '';
+    el.error.hidden = !msg;
+  }
+  function showGate(msg) {
+    el.dash.hidden = true;
+    el.gate.hidden = false;
+    el.gateError.textContent = msg || '';
+    el.gateKey.focus();
+  }
+
+  /* ---------------- loading ---------------------------------------------- */
+  function load() {
+    var key = el.month.value || currentMonth();
+    state.month = key;
+    showError('');
+    el.range.textContent = 'Showing ' + monthTitle(key) + '.';
+    el.demo.hidden = !DEMO;
+
+    if (DEMO) {
+      state.data = demoData(key);
+      render();
+      return;
+    }
+
+    setLoading(true);
+    apiGet('/owner/staff?month=' + encodeURIComponent(key))
+      .then(function (data) { state.data = data; render(); })
+      .catch(function (err) {
+        if (err.message === 'key') { showGate('That owner key was not accepted.'); return; }
+        showError(err.message);
+      })
+      .then(function () { setLoading(false); });
+  }
+
+  /* ---------------- render ----------------------------------------------- */
+  function render() {
+    var data = state.data || { workers: [], entries: [], totals: {} };
+    el.dash.hidden = false;
+    el.gate.hidden = true;
+    el.range.textContent = 'Showing ' + monthTitle(state.month) + ' · ' + data.workers.length + (data.workers.length === 1 ? ' worker' : ' workers');
+
+    var t = data.totals || {};
+    el.kWorkers.textContent = String(t.workers || 0);
+    el.kWorkersNote.textContent = (t.active || 0) + ' active';
+    el.kDays.textContent = String(t.days || 0);
+    el.kLeave.textContent = String(t.leave || 0);
+    el.kEarned.textContent = rupees(t.earned);
+    el.kPaid.textContent = rupees(t.paid);
+    el.kBalance.textContent = rupees(t.balance);
+    el.kBalanceNote.textContent = Math.round(t.lifetimeBalance || 0) !== Math.round(t.balance || 0)
+      ? 'this month · ' + rupees(t.lifetimeBalance) + ' all-time'
+      : 'this month';
+
+    renderWorkers(data.workers);
+    fillWorkerSelect(data.workers);
+    renderEntries(data.entries);
+    el.entriesNote.textContent = data.entries.length
+      ? data.entries.length + (data.entries.length === 1 ? ' entry' : ' entries') + ' in ' + monthTitle(state.month)
+      : '';
+    el.entriesEmpty.hidden = data.entries.length > 0;
+  }
+
+  function renderWorkers(workers) {
+    el.workers.innerHTML = '';
+    if (!workers.length) {
+      el.workers.innerHTML = '<p class="panel__note">No workers yet. Add the first worker to start the ledger.</p>';
+      return;
+    }
+    workers.forEach(function (w) {
+      var card = document.createElement('article');
+      card.className = 'staff-worker' + (w.active ? '' : ' staff-worker--inactive');
+      card.innerHTML =
+        '<div class="staff-worker__head">' +
+          '<div><h3>' + esc(w.name) + '</h3><p class="staff-worker__role">' + esc(w.role || 'Worker') + '</p></div>' +
+          '<span class="staff-worker__pay">' + payLabel(w.payType) + '</span>' +
+        '</div>' +
+        '<p class="staff-worker__rate">' + rateLabel(w) + '</p>' +
+        '<div class="staff-worker__money">' +
+          '<div><span>Earned</span><strong>' + rupees(w.earned) + '</strong></div>' +
+          '<div><span>Paid</span><strong>' + rupees(w.paid) + '</strong></div>' +
+          '<div><span>Balance</span><strong' + (w.balance < 0 ? ' class="is-negative"' : '') + '>' + rupees(w.balance) + '</strong></div>' +
+        '</div>' +
+        '<p class="staff-worker__meta">' + (function () {
+          var bits = [];
+          if (w.days) bits.push(w.days + ' day' + (w.days === 1 ? '' : 's'));
+          if (w.leave) bits.push(w.leave + ' leave');
+          if (w.extra) bits.push(rupees(w.extra) + ' extra');
+          return bits.length ? bits.join(' · ') : 'No work logged this month';
+        })() + '</p>' +
+        (Math.round(w.lifetimeBalance) !== Math.round(w.balance)
+          ? '<p class="staff-worker__meta">All-time balance: ' + rupees(w.lifetimeBalance) + '</p>' : '') +
+        '<div class="staff-worker__actions">' +
+          '<button class="chipbtn" type="button" data-edit-worker="' + w.id + '">Edit</button>' +
+          '<button class="chipbtn chipbtn--quiet" type="button" data-delete-worker="' + w.id + '">Delete</button>' +
+        '</div>';
+      el.workers.appendChild(card);
+    });
+  }
+
+  function fillWorkerSelect(workers) {
+    var current = el.entryWorker.value;
+    var options = '<option value="">Choose a worker</option>';
+    workers.forEach(function (w) {
+      options += '<option value="' + w.id + '">' + esc(w.name) + (w.active ? '' : ' (inactive)') + '</option>';
+    });
+    el.entryWorker.innerHTML = options;
+    if (current) el.entryWorker.value = current;
+  }
+
+  function renderEntries(entries) {
+    el.entries.innerHTML = '';
+    entries.forEach(function (e) {
+      var when = [];
+      if (e.days) when.push(e.days + ' day' + (e.days === 1 ? '' : 's'));
+      if (e.hours) when.push(e.hours + ' h');
+      var whenText = when.length ? when.join(' · ') : '—';
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td data-label="Date">' + esc(e.date) + '</td>' +
+        '<td data-label="Worker"><span class="cell__strong">' + esc(e.worker) + '</span></td>' +
+        '<td data-label="Type"><span class="chip chip--staff-' + esc(e.type) + '">' + typeLabel(e.type) + '</span></td>' +
+        '<td data-label="Days / hours">' + whenText + '</td>' +
+        '<td data-label="Amount" class="acc__num">' + rupees(e.amount) + '</td>' +
+        '<td data-label="Note">' + esc(e.note || '—') + '</td>' +
+        '<td class="cell__actions"><button class="chipbtn" type="button" data-edit-entry="' + e.id + '">Edit</button>' +
+          '<button class="chipbtn chipbtn--quiet" type="button" data-delete-entry="' + e.id + '">Delete</button></td>';
+      el.entries.appendChild(tr);
+    });
+  }
+
+  /* ---------------- entry form -------------------------------------------- */
+  function suggestAmount() {
+    var w = findWorker(el.entryWorker.value);
+    if (!w) {
+      el.entryHint.textContent = 'Choose a worker to see the suggested amount.';
+      return;
+    }
+    var type = el.entryType.value;
+    var days = num(el.entryDays.value);
+    var amount = 0;
+    if (type === 'work') amount = Math.round(days * w.rate);
+    else if (type === 'salary') amount = Math.round(w.rate);
+    el.entryAmount.value = amount ? amount : '';
+    if (type === 'work') {
+      el.entryHint.textContent = 'Daily rate ' + rupees(w.rate) + ' × ' + days + ' day' + (days === 1 ? '' : 's') + '.';
+    } else if (type === 'salary') {
+      el.entryHint.textContent = 'Monthly rate ' + rupees(w.rate) + '.';
+    } else if (type === 'leave') {
+      el.entryHint.textContent = 'Leave is counted in days; amount stays empty unless it is paid leave.';
+    } else {
+      el.entryHint.textContent = 'Enter the amount for this ' + typeLabel(type).toLowerCase() + '.';
+    }
+  }
+
+  function resetEntryForm() {
+    el.entryId.value = '';
+    el.entryDate.value = todayISO();
+    el.entryType.value = 'work';
+    el.entryDays.value = '1';
+    el.entryHours.value = '0';
+    el.entryAmount.value = '';
+    el.entryNote.value = '';
+    el.entryTitle.textContent = 'Add entry';
+    el.entrySave.textContent = 'Save entry';
+    el.entryCancel.hidden = true;
+    suggestAmount();
+  }
+
+  function editEntry(id) {
+    var e = findEntry(id);
+    if (!e) return;
+    el.entryId.value = e.id;
+    el.entryWorker.value = e.workerId;
+    el.entryDate.value = e.date;
+    el.entryType.value = e.type;
+    el.entryDays.value = e.days || 0;
+    el.entryHours.value = e.hours || 0;
+    el.entryAmount.value = e.amount || '';
+    el.entryNote.value = e.note || '';
+    el.entryTitle.textContent = 'Edit entry';
+    el.entrySave.textContent = 'Update entry';
+    el.entryCancel.hidden = false;
+    el.entryHint.textContent = 'Editing an existing entry.';
+    el.entryForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function saveEntry(e) {
+    e.preventDefault();
+    var payload = {
+      id: Number(el.entryId.value) || 0,
+      workerId: Number(el.entryWorker.value) || 0,
+      date: el.entryDate.value || todayISO(),
+      type: el.entryType.value,
+      days: num(el.entryDays.value),
+      hours: num(el.entryHours.value),
+      amount: el.entryAmount.value === '' ? 0 : Math.round(num(el.entryAmount.value)),
+      note: el.entryNote.value.trim()
+    };
+    if (!payload.workerId) { window.alert('Choose a worker first.'); return; }
+    if (payload.type === 'work' && !payload.days) { window.alert('Enter the number of days worked.'); return; }
+    if ((payload.type === 'advance' || payload.type === 'payment') && !payload.amount) {
+      window.alert('Enter the amount paid.'); return;
+    }
+
+    if (DEMO) {
+      applyDemoEntry(payload);
+      resetEntryForm();
+      render();
+      return;
+    }
+
+    el.entrySave.disabled = true;
+    apiPost('/owner/staff/entry', payload)
+      .then(function () { resetEntryForm(); return load(); })
+      .catch(function (err) { window.alert(err.message); })
+      .then(function () { el.entrySave.disabled = false; });
+  }
+
+  /* ---------------- worker form ------------------------------------------- */
+  function openWorker(w) {
+    el.workerPanel.hidden = false;
+    el.workerId.value = w ? w.id : '';
+    el.workerName.value = w ? w.name : '';
+    el.workerRole.value = w ? w.role : '';
+    el.workerPayType.value = w ? w.payType : 'daily';
+    el.workerRate.value = w ? w.rate : '';
+    el.workerPhone.value = w ? w.phone : '';
+    el.workerStart.value = w ? w.startDate : '';
+    el.workerActive.checked = w ? !!w.active : true;
+    el.workerNotes.value = w ? w.notes : '';
+    el.workerTitle.textContent = w ? 'Edit worker' : 'Add worker';
+    el.workerCancel.hidden = false;
+    el.workerHint.textContent = w ? 'Editing ' + w.name + '.' : 'Daily wage workers use a daily rate; salaried and monthly workers use a monthly rate.';
+    el.workerPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function resetWorkerForm() {
+    el.workerPanel.hidden = true;
+    el.workerId.value = '';
+    el.workerName.value = '';
+    el.workerRole.value = '';
+    el.workerPayType.value = 'daily';
+    el.workerRate.value = '';
+    el.workerPhone.value = '';
+    el.workerStart.value = '';
+    el.workerActive.checked = true;
+    el.workerNotes.value = '';
+    el.workerTitle.textContent = 'Add worker';
+    el.workerCancel.hidden = true;
+    el.workerHint.textContent = '';
+  }
+
+  function saveWorker(e) {
+    e.preventDefault();
+    var payload = {
+      id: Number(el.workerId.value) || 0,
+      name: el.workerName.value.trim(),
+      role: el.workerRole.value.trim(),
+      payType: el.workerPayType.value,
+      rate: Math.round(num(el.workerRate.value)),
+      phone: el.workerPhone.value.trim(),
+      active: el.workerActive.checked,
+      startDate: el.workerStart.value,
+      notes: el.workerNotes.value.trim()
+    };
+    if (!payload.name) { window.alert('Enter the worker name.'); return; }
+
+    if (DEMO) {
+      applyDemoWorker(payload);
+      resetWorkerForm();
+      render();
+      return;
+    }
+
+    el.workerSave.disabled = true;
+    apiPost('/owner/staff/worker', payload)
+      .then(function () { resetWorkerForm(); return load(); })
+      .catch(function (err) { window.alert(err.message); })
+      .then(function () { el.workerSave.disabled = false; });
+  }
+
+  /* ---------------- delete ------------------------------------------------ */
+  function deleteWorker(id) {
+    var w = findWorker(id);
+    if (!w) return;
+    if (!window.confirm('Delete ' + w.name + ' and all their entries? This cannot be undone.')) return;
+
+    if (DEMO) {
+      state.data.workers = state.data.workers.filter(function (x) { return x.id !== Number(id); });
+      state.data.entries = state.data.entries.filter(function (x) { return x.workerId !== Number(id); });
+      recalcDemo(state.data);
+      render();
+      return;
+    }
+
+    apiPost('/owner/staff/delete', { kind: 'worker', id: Number(id) })
+      .then(load)
+      .catch(function (err) { window.alert(err.message); });
+  }
+
+  function deleteEntry(id) {
+    if (!window.confirm('Delete this entry?')) return;
+
+    if (DEMO) {
+      state.data.entries = state.data.entries.filter(function (x) { return x.id !== Number(id); });
+      recalcDemo(state.data);
+      render();
+      return;
+    }
+
+    apiPost('/owner/staff/delete', { kind: 'entry', id: Number(id) })
+      .then(load)
+      .catch(function (err) { window.alert(err.message); });
+  }
+
+  /* ---------------- CSV --------------------------------------------------- */
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function downloadCsv(name, rows) {
+    var csv = rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  }
+
+  function exportCsv() {
+    var data = state.data || { workers: [], entries: [] };
+    var rows = [['worker', 'pay_type', 'role', 'rate', 'date', 'type', 'days', 'hours', 'amount', 'note']];
+    data.workers.forEach(function (w) {
+      var entries = data.entries.filter(function (e) { return e.workerId === w.id; });
+      if (!entries.length) {
+        rows.push([w.name, w.payType, w.role, w.rate, '', '', '', '', '', w.notes]);
+        return;
+      }
+      entries.forEach(function (e) {
+        rows.push([w.name, w.payType, w.role, w.rate, e.date, e.type, e.days, e.hours, e.amount, e.note]);
+      });
+    });
+    downloadCsv('eka-staff-' + state.month + '.csv', rows);
+  }
+
+  function parseCsvRows(text) {
+    var rows = [], row = [], field = '', quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (quoted) {
+        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (c === '"') quoted = false;
+        else field += c;
+      } else if (c === '"') {
+        quoted = true;
+      } else if (c === ',') {
+        row.push(field); field = '';
+      } else if (c === '\n') {
+        row.push(field); rows.push(row); row = []; field = '';
+      } else if (c !== '\r') {
+        field += c;
+      }
+    }
+    if (field || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function normHeader(h) {
+    return String(h || '').replace(/^\ufeff/, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function pick(obj, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var v = obj[keys[i]];
+      if (v != null && String(v).trim() !== '') return String(v).trim();
+    }
+    return '';
+  }
+
+  function payTypeOf(v) {
+    var s = String(v || '').toLowerCase();
+    if (s.indexOf('daily') >= 0 || s === 'day') return 'daily';
+    if (s.indexOf('salar') >= 0) return 'salaried';
+    if (s.indexOf('month') >= 0) return 'monthly';
+    return 'daily';
+  }
+
+  function entryTypeOf(v) {
+    var s = String(v || '').toLowerCase();
+    if (s.indexOf('advance') >= 0 || s === 'adv') return 'advance';
+    if (s.indexOf('payment') >= 0 || s === 'paid' || s.indexOf('payout') >= 0) return 'payment';
+    if (s.indexOf('leave') >= 0 || s.indexOf('holiday') >= 0 || s.indexOf('absent') >= 0) return 'leave';
+    if (s.indexOf('extra') >= 0 || s.indexOf('overtime') >= 0 || s.indexOf('bonus') >= 0) return 'extra';
+    if (s.indexOf('salary') >= 0 || s.indexOf('payroll') >= 0) return 'salary';
+    return 'work';
+  }
+
+  function activeOf(v) {
+    var s = String(v || '').toLowerCase();
+    return !(s === 'no' || s === 'false' || s === '0' || s === 'inactive');
+  }
+
+  function parseCsv(text) {
+    var rows = parseCsvRows(text);
+    if (rows.length < 2) return { workers: [], entries: [] };
+    var headers = rows[0].map(normHeader);
+    var out = { workers: [], entries: [] };
+    var byName = {};
+
+    for (var i = 1; i < rows.length; i++) {
+      var cells = rows[i];
+      if (!cells.join('').trim()) continue;
+      var obj = {};
+      headers.forEach(function (h, j) {
+        if (h) obj[h] = String(cells[j] == null ? '' : cells[j]).trim();
+      });
+
+      var name = pick(obj, ['worker', 'name', 'employee', 'employee name', 'staff']);
+      if (!name) continue;
+
+      var hasDate = !!(obj['date'] || obj['work date'] || obj['day']);
+      var rawEntryType = pick(obj, ['entry type', 'entrytype', 'type', 'transaction', 'transaction type']);
+      var rawPayType = pick(obj, ['pay type', 'paytype', 'wage type', 'type of pay', 'salary type']);
+      if (!rawPayType && !hasDate) rawPayType = rawEntryType;
+
+      var rate = num(pick(obj, ['rate', 'salary', 'wage', 'daily rate', 'monthly salary']));
+      var key = name.toLowerCase();
+      var w = byName[key];
+      if (!w) {
+        w = {
+          name: name,
+          payType: payTypeOf(rawPayType || 'daily'),
+          role: pick(obj, ['role', 'designation', 'job']),
+          rate: rate,
+          phone: pick(obj, ['phone', 'mobile']),
+          active: activeOf(pick(obj, ['active', 'status'])),
+          startDate: pick(obj, ['start date', 'joining date', 'date of joining']),
+          notes: pick(obj, ['worker notes'])
+        };
+        byName[key] = w;
+        out.workers.push(w);
+      } else {
+        if (rate) w.rate = rate;
+        if (rawPayType) w.payType = payTypeOf(rawPayType);
+        if (!w.role) w.role = pick(obj, ['role', 'designation', 'job']);
+        if (!w.phone) w.phone = pick(obj, ['phone', 'mobile']);
+      }
+
+      if (hasDate || rawEntryType) {
+        out.entries.push({
+          worker: name,
+          date: pick(obj, ['date', 'work date', 'day']),
+          type: entryTypeOf(rawEntryType || 'work'),
+          days: num(pick(obj, ['days', 'day count', 'qty', 'quantity'])),
+          hours: num(pick(obj, ['hours', 'hrs'])),
+          amount: num(pick(obj, ['amount', 'total', 'paid', 'payment', 'value'])),
+          note: pick(obj, ['note', 'notes', 'description', 'remark', 'remarks'])
+        });
+      }
+    }
+
+    return out;
+  }
+
+  function importCsv(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var parsed = parseCsv(String(reader.result || ''));
+      if (!parsed.workers.length && !parsed.entries.length) {
+        window.alert('No rows found. Use the column names shown in the export file.');
+        return;
+      }
+      if (!window.confirm('Import ' + parsed.workers.length + ' workers and ' + parsed.entries.length + ' entries?')) return;
+
+      if (DEMO) {
+        mergeDemo(parsed);
+        return;
+      }
+
+      apiPost('/owner/staff/import', parsed)
+        .then(function (res) {
+          window.alert('Imported ' + res.workers + ' workers and ' + res.entries + ' entries.' +
+            (res.skipped ? ' Skipped ' + res.skipped + ' rows.' : ''));
+          load();
+        })
+        .catch(function (err) { window.alert(err.message); });
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------------- demo -------------------------------------------------- */
+  function recalcDemo(data) {
+    var byId = {};
+    data.workers.forEach(function (w) {
+      w.earned = 0; w.paid = 0; w.balance = 0;
+      w.lifetimeEarned = 0; w.lifetimePaid = 0; w.lifetimeBalance = 0;
+      w.days = 0; w.leave = 0; w.extra = 0; w.entries = 0;
+      byId[w.id] = w;
+    });
+    data.entries.forEach(function (e) {
+      var w = byId[e.workerId];
+      if (!w) return;
+      e.worker = w.name;
+      w.entries++;
+      if (e.type === 'advance' || e.type === 'payment') {
+        w.paid += e.amount;
+      } else {
+        w.earned += e.amount;
+        if (e.type === 'work') w.days += e.days;
+        if (e.type === 'leave') w.leave += e.days;
+        if (e.type === 'extra') w.extra += e.amount;
+      }
+    });
+    data.workers.forEach(function (w) {
+      w.balance = w.earned - w.paid;
+      w.lifetimeEarned = w.earned;
+      w.lifetimePaid = w.paid;
+      w.lifetimeBalance = w.balance;
+    });
+    data.totals = data.workers.reduce(function (t, w) {
+      t.workers++;
+      if (w.active) t.active++;
+      t.earned += w.earned; t.paid += w.paid; t.balance += w.balance;
+      t.lifetimeBalance += w.lifetimeBalance;
+      t.days += w.days; t.leave += w.leave; t.extra += w.extra;
+      return t;
+    }, { workers: 0, active: 0, earned: 0, paid: 0, balance: 0, lifetimeBalance: 0, days: 0, leave: 0, extra: 0 });
+    return data;
+  }
+
+  function demoData(key) {
+    var month = key || currentMonth();
+    var max = daysInMonth(month);
+    var day = function (n) { return month + '-' + pad(Math.min(n, max)); };
+    var workers = [
+      { id: 1, name: 'Ramesh', role: 'Cook', payType: 'daily', rate: 800, phone: '', active: true, startDate: '', notes: '' },
+      { id: 2, name: 'Meena', role: 'Manager', payType: 'monthly', rate: 18000, phone: '', active: true, startDate: '', notes: '' },
+      { id: 3, name: 'Suresh', role: 'Gardener', payType: 'daily', rate: 700, phone: '', active: true, startDate: '', notes: '' },
+      { id: 4, name: 'Lakshmi', role: 'Cleaning', payType: 'salaried', rate: 12000, phone: '', active: true, startDate: '', notes: '' }
+    ];
+    var entries = [
+      { id: 1, workerId: 1, date: day(1), type: 'work', days: 1, hours: 0, amount: 800, note: 'Morning shift' },
+      { id: 2, workerId: 1, date: day(2), type: 'work', days: 1, hours: 0, amount: 800, note: '' },
+      { id: 3, workerId: 1, date: day(3), type: 'work', days: 1, hours: 0, amount: 800, note: '' },
+      { id: 4, workerId: 1, date: day(3), type: 'extra', days: 0, hours: 2, amount: 300, note: 'Evening event' },
+      { id: 5, workerId: 1, date: day(4), type: 'advance', days: 0, hours: 0, amount: 500, note: 'UPI advance' },
+      { id: 6, workerId: 2, date: day(1), type: 'salary', days: 0, hours: 0, amount: 18000, note: 'Monthly salary' },
+      { id: 7, workerId: 2, date: day(5), type: 'payment', days: 0, hours: 0, amount: 10000, note: 'Bank transfer' },
+      { id: 8, workerId: 3, date: day(1), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
+      { id: 9, workerId: 3, date: day(2), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
+      { id: 10, workerId: 3, date: day(3), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
+      { id: 11, workerId: 3, date: day(4), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
+      { id: 12, workerId: 3, date: day(6), type: 'leave', days: 1, hours: 0, amount: 0, note: 'Family function' },
+      { id: 13, workerId: 4, date: day(1), type: 'salary', days: 0, hours: 0, amount: 12000, note: 'Monthly salary' },
+      { id: 14, workerId: 4, date: day(5), type: 'payment', days: 0, hours: 0, amount: 12000, note: 'Paid in full' }
+    ];
+    return recalcDemo({ month: month, label: monthTitle(month), workers: workers, entries: entries });
+  }
+
+  function applyDemoWorker(payload) {
+    var existing = payload.id ? findWorker(payload.id) : null;
+    if (!existing) {
+      existing = state.data.workers.filter(function (w) { return w.name.toLowerCase() === payload.name.toLowerCase(); })[0];
+    }
+    if (existing) {
+      Object.keys(payload).forEach(function (k) { if (k !== 'id') existing[k] = payload[k]; });
+    } else {
+      var id = state.data.workers.reduce(function (n, w) { return Math.max(n, w.id); }, 0) + 1;
+      state.data.workers.push({
+        id: id, name: payload.name, role: payload.role, payType: payload.payType, rate: payload.rate,
+        phone: payload.phone, active: payload.active, startDate: payload.startDate, notes: payload.notes
+      });
+    }
+    recalcDemo(state.data);
+  }
+
+  function applyDemoEntry(payload) {
+    if (payload.id) {
+      var e = findEntry(payload.id);
+      if (e) Object.keys(payload).forEach(function (k) { if (k !== 'id') e[k] = payload[k]; });
+    } else {
+      var id = state.data.entries.reduce(function (n, x) { return Math.max(n, x.id); }, 0) + 1;
+      state.data.entries.push({
+        id: id, workerId: payload.workerId, date: payload.date, type: payload.type,
+        days: payload.days, hours: payload.hours, amount: payload.amount, note: payload.note
+      });
+    }
+    recalcDemo(state.data);
+  }
+
+  function mergeDemo(parsed) {
+    var byName = {};
+    state.data.workers.forEach(function (w) { byName[w.name.toLowerCase()] = w; });
+    parsed.workers.forEach(function (w) {
+      var existing = byName[w.name.toLowerCase()];
+      if (existing) {
+        existing.role = w.role || existing.role;
+        existing.payType = w.payType || existing.payType;
+        existing.rate = w.rate || existing.rate;
+        existing.phone = w.phone || existing.phone;
+        existing.active = w.active;
+        existing.startDate = w.startDate || existing.startDate;
+        existing.notes = w.notes || existing.notes;
+      } else {
+        var id = state.data.workers.reduce(function (n, x) { return Math.max(n, x.id); }, 0) + 1;
+        var created = {
+          id: id, name: w.name, role: w.role, payType: w.payType, rate: w.rate,
+          phone: w.phone, active: w.active, startDate: w.startDate, notes: w.notes
+        };
+        state.data.workers.push(created);
+        byName[w.name.toLowerCase()] = created;
+      }
+    });
+    parsed.entries.forEach(function (e) {
+      var w = byName[String(e.worker || '').toLowerCase()];
+      if (!w) return;
+      var id = state.data.entries.reduce(function (n, x) { return Math.max(n, x.id); }, 0) + 1;
+      state.data.entries.push({
+        id: id, workerId: w.id, date: e.date || todayISO(), type: e.type || 'work',
+        days: e.days || 0, hours: e.hours || 0, amount: e.amount || 0, note: e.note || ''
+      });
+    });
+    recalcDemo(state.data);
+    render();
+  }
+
+  /* ---------------- events ------------------------------------------------ */
+  el.month.addEventListener('change', load);
+  el.refresh.addEventListener('click', load);
+  el.exportBtn.addEventListener('click', exportCsv);
+  el.importInput.addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (file) importCsv(file);
+    this.value = '';
+  });
+  el.signout.addEventListener('click', function () {
+    try { localStorage.removeItem(KEY_STORE); } catch (err) {}
+    state.key = '';
+    showGate('');
+  });
+
+  el.gateForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var key = el.gateKey.value.trim();
+    if (!key) { el.gateError.textContent = 'Paste your owner key first.'; return; }
+    state.key = key;
+    try { localStorage.setItem(KEY_STORE, key); } catch (err) {}
+    load();
+  });
+
+  el.addWorker.addEventListener('click', function () { openWorker(null); });
+  el.workerCancel.addEventListener('click', resetWorkerForm);
+  el.workerForm.addEventListener('submit', saveWorker);
+  el.entryForm.addEventListener('submit', saveEntry);
+  el.entryCancel.addEventListener('click', resetEntryForm);
+
+  el.entryWorker.addEventListener('change', suggestAmount);
+  el.entryType.addEventListener('change', suggestAmount);
+  el.entryDays.addEventListener('input', suggestAmount);
+
+  el.workers.addEventListener('click', function (e) {
+    var edit = e.target.closest('button[data-edit-worker]');
+    if (edit) { openWorker(findWorker(edit.getAttribute('data-edit-worker'))); return; }
+    var del = e.target.closest('button[data-delete-worker]');
+    if (del) deleteWorker(del.getAttribute('data-delete-worker'));
+  });
+
+  el.entries.addEventListener('click', function (e) {
+    var edit = e.target.closest('button[data-edit-entry]');
+    if (edit) { editEntry(edit.getAttribute('data-edit-entry')); return; }
+    var del = e.target.closest('button[data-delete-entry]');
+    if (del) deleteEntry(del.getAttribute('data-delete-entry'));
+  });
+
+  /* ---------------- boot -------------------------------------------------- */
+  (function boot() {
+    el.month.value = currentMonth();
+    resetEntryForm();
+    var fromUrl = new URLSearchParams(location.search).get('k');
+    if (fromUrl) {
+      state.key = fromUrl;
+      try { localStorage.setItem(KEY_STORE, fromUrl); } catch (e) {}
+    }
+    if (DEMO) { load(); return; }
+    state.key = state.key || localStorage.getItem(KEY_STORE) || '';
+    if (!state.key) { showGate(''); return; }
+    load();
+  })();
+})();

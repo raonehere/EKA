@@ -81,6 +81,11 @@ export default {
       else if (path === '/owner/block' && request.method === 'POST') res = await ownerBlock(request, env);
       else if (path === '/owner/month' && request.method === 'GET') res = await ownerMonth(request, env);
       else if (path === '/owner/expenses' && request.method === 'GET') res = await ownerExpenses(request, env);
+      else if (path === '/owner/staff' && request.method === 'GET') res = await ownerStaff(request, env);
+      else if (path === '/owner/staff/worker' && request.method === 'POST') res = await ownerStaffWorker(request, env);
+      else if (path === '/owner/staff/entry' && request.method === 'POST') res = await ownerStaffEntry(request, env);
+      else if (path === '/owner/staff/delete' && request.method === 'POST') res = await ownerStaffDelete(request, env);
+      else if (path === '/owner/staff/import' && request.method === 'POST') res = await ownerStaffImport(request, env);
       else res = json({ error: 'Not found' }, 404);
 
       if (!Object.keys(cors).length) return res;
@@ -1071,6 +1076,347 @@ async function cancelBooking(request, env) {
   return json({ ok: true, reference: booking.reference, status: 'Cancelled' }, 200, cors);
 }
 
+
+/* ----------------------------------------------------------------- staff */
+
+const STAFF_TYPES = ['work', 'salary', 'extra', 'leave', 'advance', 'payment'];
+const STAFF_PAY_TYPES = ['daily', 'salaried', 'monthly'];
+
+function staffDbMissing(env) {
+  if (env.STAFF_DB) return null;
+  return json({
+    error: 'Staff database is not connected. Create a D1 database named eka-staff, add the STAFF_DB binding in worker/wrangler.toml, and deploy the Worker. See docs/booking-setup.md.'
+  }, 503);
+}
+
+async function ensureStaffTables(env) {
+  const db = env.STAFF_DB;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS workers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT '',
+    pay_type TEXT NOT NULL DEFAULT 'daily',
+    rate REAL NOT NULL DEFAULT 0,
+    phone TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    start_date TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS staff_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    worker_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    type TEXT NOT NULL,
+    days REAL NOT NULL DEFAULT 0,
+    hours REAL NOT NULL DEFAULT 0,
+    amount REAL NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`).run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS staff_entries_worker_date ON staff_entries(worker_id, date)').run();
+}
+
+function payTypeOf(v) {
+  const s = String(v || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+  if (s.includes('daily') || s === 'day') return 'daily';
+  if (s.includes('salar')) return 'salaried';
+  if (s.includes('month')) return 'monthly';
+  return 'daily';
+}
+
+function entryTypeOf(v) {
+  const s = String(v || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+  if (s.includes('advance') || s === 'adv') return 'advance';
+  if (s.includes('payment') || s === 'paid' || s.includes('payout')) return 'payment';
+  if (s.includes('leave') || s.includes('holiday') || s.includes('absent')) return 'leave';
+  if (s.includes('extra') || s.includes('overtime') || s.includes('bonus')) return 'extra';
+  if (s.includes('salary') || s.includes('payroll')) return 'salary';
+  return 'work';
+}
+
+function staffWorkerOut(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role || '',
+    payType: row.pay_type || 'daily',
+    rate: Number(row.rate) || 0,
+    phone: row.phone || '',
+    active: !!row.active,
+    startDate: row.start_date || '',
+    notes: row.notes || ''
+  };
+}
+
+function staffEntryOut(row) {
+  return {
+    id: row.id,
+    workerId: row.worker_id,
+    date: row.date,
+    type: row.type,
+    days: Number(row.days) || 0,
+    hours: Number(row.hours) || 0,
+    amount: Number(row.amount) || 0,
+    note: row.note || ''
+  };
+}
+
+async function upsertStaffWorker(db, body) {
+  const name = clean(body.name || body.worker, 80);
+  if (!name) return 0;
+  const role = clean(body.role, 80);
+  const payType = payTypeOf(body.payType || body.pay_type);
+  const rate = Math.max(0, Math.min(10000000, Math.round(Number(body.rate) || 0)));
+  const phone = clean(body.phone, 20);
+  const rawActive = body.active;
+  const active = rawActive === false || rawActive === 0 || rawActive === '0' || rawActive === 'false' ? 0 : 1;
+  const rawStart = body.startDate || body.start_date;
+  const startDate = isDate(rawStart) ? rawStart : '';
+  const notes = clean(body.notes, 500);
+  const id = Number(body.id) || 0;
+
+  let existing = null;
+  if (id) existing = await db.prepare('SELECT id FROM workers WHERE id=?').bind(id).first();
+  if (!existing) existing = await db.prepare('SELECT id FROM workers WHERE lower(name)=lower(?)').bind(name).first();
+
+  if (existing) {
+    await db.prepare('UPDATE workers SET name=?, role=?, pay_type=?, rate=?, phone=?, active=?, start_date=?, notes=? WHERE id=?')
+      .bind(name, role, payType, rate, phone, active, startDate, notes, existing.id).run();
+    return existing.id;
+  }
+
+  const res = await db.prepare('INSERT INTO workers (name, role, pay_type, rate, phone, active, start_date, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(name, role, payType, rate, phone, active, startDate, notes, new Date().toISOString()).run();
+  return Number(res.meta?.last_row_id) || (await db.prepare('SELECT id FROM workers WHERE lower(name)=lower(?)').bind(name).first())?.id || 0;
+}
+
+async function saveStaffEntry(db, body) {
+  const workerId = Number(body.workerId || body.worker_id) || 0;
+  const worker = await db.prepare('SELECT * FROM workers WHERE id=?').bind(workerId).first();
+  if (!worker) return { error: 'Pick a worker.' };
+
+  const date = isDate(body.date) ? body.date : todayIST();
+  const type = entryTypeOf(body.type);
+  const days = Math.max(0, Math.min(31, Number(body.days) || 0));
+  const hours = Math.max(0, Math.min(24, Number(body.hours) || 0));
+  let amount = Math.round(Number(body.amount) || 0);
+  if (amount < 0 || amount > 10000000) return { error: 'Amount must be between ₹0 and ₹1,00,00,000.' };
+
+  // Daily work and a monthly salary can fill themselves from the worker rate.
+  if (!amount && type === 'work') amount = Math.round(days * (Number(worker.rate) || 0));
+  if (!amount && type === 'salary') amount = Math.round(Number(worker.rate) || 0);
+  if (!amount && (type === 'advance' || type === 'payment')) return { error: 'Enter the amount paid.' };
+
+  const note = clean(body.note, 500);
+  const id = Number(body.id) || 0;
+  if (id) {
+    await db.prepare('UPDATE staff_entries SET worker_id=?, date=?, type=?, days=?, hours=?, amount=?, note=? WHERE id=?')
+      .bind(workerId, date, type, days, hours, amount, note, id).run();
+    return { id };
+  }
+  const res = await db.prepare('INSERT INTO staff_entries (worker_id, date, type, days, hours, amount, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(workerId, date, type, days, hours, amount, note, new Date().toISOString()).run();
+  return { id: Number(res.meta?.last_row_id) || 0 };
+}
+
+function staffSummary(workers, monthEntries, allEntries) {
+  const rows = workers.map(w => ({
+    ...w,
+    earned: 0, paid: 0, balance: 0,
+    lifetimeEarned: 0, lifetimePaid: 0, lifetimeBalance: 0,
+    days: 0, leave: 0, extra: 0, entries: 0
+  }));
+  const byId = new Map(rows.map(w => [w.id, w]));
+
+  function add(list, month) {
+    list.forEach(e => {
+      const s = byId.get(e.worker_id);
+      if (!s) return;
+      if (month) s.entries++;
+      if (e.type === 'advance' || e.type === 'payment') {
+        s.lifetimePaid += Number(e.amount) || 0;
+        if (month) s.paid += Number(e.amount) || 0;
+      } else {
+        s.lifetimeEarned += Number(e.amount) || 0;
+        if (month) {
+          s.earned += Number(e.amount) || 0;
+          if (e.type === 'work') s.days += Number(e.days) || 0;
+          if (e.type === 'leave') s.leave += Number(e.days) || 0;
+          if (e.type === 'extra') s.extra += Number(e.amount) || 0;
+        }
+      }
+    });
+  }
+
+  add(allEntries, false);
+  add(monthEntries, true);
+  rows.forEach(s => {
+    s.balance = s.earned - s.paid;
+    s.lifetimeBalance = s.lifetimeEarned - s.lifetimePaid;
+  });
+  return rows;
+}
+
+async function ownerStaff(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffDbMissing(env);
+  if (missing) return missing;
+
+  const url = new URL(request.url);
+  const key = clean(url.searchParams.get('month'), 7) || monthKey(todayIST());
+  if (!/^\d{4}-\d{2}$/.test(key)) return json({ error: 'Pick a month like 2026-12.' }, 400);
+  const first = key + '-01';
+  const last = key + '-' + String(daysInMonth(key)).padStart(2, '0');
+
+  try {
+    await ensureStaffTables(env);
+    const db = env.STAFF_DB;
+    const [wRes, eRes] = await Promise.all([
+      db.prepare('SELECT * FROM workers ORDER BY active DESC, name COLLATE NOCASE').all(),
+      db.prepare('SELECT * FROM staff_entries ORDER BY date DESC, id DESC').all()
+    ]);
+    const workers = (wRes.results || []).map(staffWorkerOut);
+    const allEntries = eRes.results || [];
+    const monthEntries = allEntries.filter(e => e.date >= first && e.date <= last);
+    const summary = staffSummary(workers, monthEntries, allEntries);
+    const names = new Map(workers.map(w => [w.id, w.name]));
+    const entries = monthEntries.map(e => ({ ...staffEntryOut(e), worker: names.get(e.worker_id) || 'Unknown' }));
+
+    const totals = summary.reduce((t, w) => {
+      t.workers++;
+      if (w.active) t.active++;
+      t.earned += w.earned;
+      t.paid += w.paid;
+      t.balance += w.balance;
+      t.lifetimeBalance += w.lifetimeBalance;
+      t.days += w.days;
+      t.leave += w.leave;
+      t.extra += w.extra;
+      return t;
+    }, { workers: 0, active: 0, earned: 0, paid: 0, balance: 0, lifetimeBalance: 0, days: 0, leave: 0, extra: 0 });
+
+    return json({ month: key, label: monthLabel(key), first, last, workers: summary, entries, totals });
+  } catch (err) {
+    console.error('owner staff failed', err);
+    return json({ error: 'Could not read the staff ledger.' }, 502);
+  }
+}
+
+async function ownerStaffWorker(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffDbMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  const name = clean(body.name, 80);
+  if (!name) return json({ error: 'Worker name is required.' }, 400);
+  const rate = Math.round(Number(body.rate) || 0);
+  if (rate < 0 || rate > 10000000) return json({ error: 'Rate must be between ₹0 and ₹1,00,00,000.' }, 400);
+
+  try {
+    await ensureStaffTables(env);
+    const id = await upsertStaffWorker(env.STAFF_DB, body);
+    const row = await env.STAFF_DB.prepare('SELECT * FROM workers WHERE id=?').bind(id).first();
+    if (!row) return json({ error: 'Could not save that worker.' }, 502);
+    return json({ ok: true, worker: staffWorkerOut(row) });
+  } catch (err) {
+    console.error('owner staff worker failed', err);
+    return json({ error: 'Could not save that worker.' }, 502);
+  }
+}
+
+async function ownerStaffEntry(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffDbMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  try {
+    await ensureStaffTables(env);
+    const saved = await saveStaffEntry(env.STAFF_DB, body);
+    if (saved.error) return json({ error: saved.error }, 400);
+    const row = await env.STAFF_DB.prepare('SELECT * FROM staff_entries WHERE id=?').bind(saved.id).first();
+    return json({ ok: true, entry: row ? staffEntryOut(row) : null });
+  } catch (err) {
+    console.error('owner staff entry failed', err);
+    return json({ error: 'Could not save that entry.' }, 502);
+  }
+}
+
+async function ownerStaffDelete(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffDbMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  const kind = clean(body.kind, 20);
+  const id = Number(body.id) || 0;
+  if (!id) return json({ error: 'Missing row id.' }, 400);
+
+  try {
+    await ensureStaffTables(env);
+    const db = env.STAFF_DB;
+    if (kind === 'worker') {
+      await db.prepare('DELETE FROM staff_entries WHERE worker_id=?').bind(id).run();
+      await db.prepare('DELETE FROM workers WHERE id=?').bind(id).run();
+    } else {
+      await db.prepare('DELETE FROM staff_entries WHERE id=?').bind(id).run();
+    }
+    return json({ ok: true });
+  } catch (err) {
+    console.error('owner staff delete failed', err);
+    return json({ error: 'Could not delete that row.' }, 502);
+  }
+}
+
+async function ownerStaffImport(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffDbMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  const workers = Array.isArray(body.workers) ? body.workers.slice(0, 500) : [];
+  const entries = Array.isArray(body.entries) ? body.entries.slice(0, 2000) : [];
+  if (!workers.length && !entries.length) return json({ error: 'Nothing to import.' }, 400);
+
+  try {
+    await ensureStaffTables(env);
+    const db = env.STAFF_DB;
+    let savedWorkers = 0, savedEntries = 0, skipped = 0;
+
+    for (const w of workers) {
+      if (await upsertStaffWorker(db, w)) savedWorkers++;
+    }
+
+    const all = await db.prepare('SELECT id, name FROM workers').all();
+    const byName = new Map((all.results || []).map(r => [String(r.name).toLowerCase(), r.id]));
+
+    for (const e of entries) {
+      let workerId = Number(e.workerId) || 0;
+      const workerName = clean(e.worker || e.name, 80);
+      if (!workerId && workerName) {
+        workerId = byName.get(workerName.toLowerCase()) || 0;
+        if (!workerId) {
+          workerId = await upsertStaffWorker(db, { name: workerName, payType: e.payType || 'daily', rate: 0 });
+          if (workerId) { byName.set(workerName.toLowerCase(), workerId); savedWorkers++; }
+        }
+      }
+      const saved = await saveStaffEntry(db, { ...e, workerId });
+      if (saved.error) skipped++;
+      else savedEntries++;
+    }
+
+    return json({ ok: true, workers: savedWorkers, entries: savedEntries, skipped });
+  } catch (err) {
+    console.error('owner staff import failed', err);
+    return json({ error: 'Could not import that file.' }, 502);
+  }
+}
 
 /* --------------------------------------------------------------- owner data */
 

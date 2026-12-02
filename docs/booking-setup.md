@@ -375,6 +375,67 @@ views:
   selected month, by check-in date. Expenses stay monthly because the expenses
   data is recorded monthly.
 
+### Staff & wages
+
+Open **Staff** from the dashboard, or go to `/owner/staff/`. This is a separate
+ledger for workers, wages, leave and payments. It is owner-only and does not
+touch the bookings database.
+
+The first time, connect a Cloudflare D1 database:
+
+```
+cd worker
+wrangler d1 create eka-staff
+```
+
+Copy the `database_id` it prints into `worker/wrangler.toml`, uncomment the
+`[[d1_databases]]` block, then deploy:
+
+```
+wrangler deploy
+```
+
+The Worker creates the tables on the first staff request. Until then the page
+shows a setup message.
+
+**Workers.** Add each person once with a pay type and rate:
+
+| Pay type | Rate means |
+|---|---|
+| Daily wage | rupees per day |
+| Salaried | rupees per month |
+| Monthly wage | rupees per month |
+
+**Entries.** Each row is one event:
+
+| Type | What it records |
+|---|---|
+| Work | days or hours worked. For a daily worker the amount fills from the daily rate |
+| Salary | the monthly salary. For a salaried or monthly worker the amount fills from the monthly rate |
+| Extra work | overtime, an event shift or a bonus |
+| Leave | leave days. Amount stays empty unless it is paid leave |
+| Advance | money paid before the salary is settled |
+| Payment | money paid against the balance |
+
+A worker’s balance is `earned − paid`, where earned is work, salary, extra work
+and any paid leave. The page also shows an all-time balance, so an unpaid amount
+carries into later months.
+
+**Import from Odoo.** Export a CSV from Odoo and use **Import CSV**. The easiest
+format is the same one **Export CSV** produces:
+
+```
+worker,pay_type,role,rate,date,type,days,hours,amount,note
+Ramesh,daily,Cook,800,2026-12-01,work,1,0,800,Morning shift
+Meera,monthly,Manager,18000,2026-12-01,salary,0,0,18000,December salary
+Suresh,daily,Gardener,700,2026-12-02,advance,0,0,500,UPI advance
+```
+
+Column names are flexible: `employee` or `name` works for `worker`, `salary` or
+`wage` for `rate`, and `description` or `remarks` for `note`. A workers-only CSV
+can leave the date and entry columns empty. A row with a date or entry type is
+imported as an entry.
+
 ---
 
 ## 8. WhatsApp

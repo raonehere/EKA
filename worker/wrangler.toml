@@ -17,3 +17,12 @@ CHANGE_CUTOFF_HOURS = "48"
 # The UPI ID that receives the advance. Bookings are refused while empty.
 UPI_ID = "eka.82200883@hdfcbank"
 UPI_NAME = "EKA"
+
+# Staff ledger (owner only). Create it once:
+#   wrangler d1 create eka-staff
+# then uncomment this block, paste the database_id, and run `wrangler deploy`.
+# The Worker creates the tables on its first staff request.
+# [[d1_databases]]
+# binding = "STAFF_DB"
+# database_name = "eka-staff"
+# database_id = "REPLACE_WITH_DATABASE_ID"

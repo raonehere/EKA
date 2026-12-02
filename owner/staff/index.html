@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff &amp; wages · EKA Forest</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#c5b8a5">
+<link rel="icon" href="../../images/brand/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../images/brand/icon-180.png">
+<link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/styles.css">
+<link rel="stylesheet" href="../../assets/owner.css">
+<link rel="stylesheet" href="../../assets/staff.css?v=1">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <nav class="nav nav--only" aria-label="Main">
+    <a class="nav__logo" href="../../" aria-label="EKA Forest, home">
+      <img src="../../images/brand/logo.svg" width="117" height="73" alt="EKA Forest logo">
+    </a>
+  </nav>
+</header>
+
+<main id="main" class="page owner">
+
+  <!-- ---------- key gate ---------- -->
+  <section class="gate" id="gate" hidden>
+    <p class="eyebrow">Private</p>
+    <h1 class="h1">Staff &amp; wages</h1>
+    <p class="gate__lead">Paste the owner key you set in the Worker as <code>OWNER_TOKEN</code>. It stays in this browser.</p>
+    <form class="gate__form" id="gate-form" novalidate>
+      <label class="field">
+        <span class="field__label">Owner key</span>
+        <input type="password" id="gate-key" autocomplete="current-password" spellcheck="false" placeholder="long random string">
+      </label>
+      <p class="field__err" id="gate-error" role="alert"></p>
+      <button class="btn" type="submit">Open staff</button>
+    </form>
+  </section>
+
+  <section class="dash" id="dash" hidden>
+    <header class="dash__head">
+      <div>
+        <p class="eyebrow">Team</p>
+        <h1 class="h1">Staff &amp; wages</h1>
+      </div>
+      <div class="dash__tools">
+        <a class="btn btn--small btn--text" href="../">Dashboard</a>
+        <a class="btn btn--small btn--text" href="../accounts/">Accounts</a>
+        <label class="field acc__month">
+          <span class="field__label">Month</span>
+          <input type="month" id="staff-month">
+        </label>
+        <button class="btn btn--small" type="button" id="staff-refresh">Refresh</button>
+        <button class="btn btn--small btn--text" type="button" id="staff-export">Export CSV</button>
+        <label class="btn btn--small btn--text" for="staff-import">Import CSV</label>
+        <input type="file" id="staff-import" accept=".csv,text/csv" hidden>
+        <button class="linkbtn" type="button" id="staff-signout">Sign out</button>
+      </div>
+    </header>
+
+    <p class="acc__range" id="staff-range"></p>
+    <p class="acc__demo" id="staff-demo" hidden>Preview data. Connect the Worker and the staff database to see real people.</p>
+    <p class="acc__loading" id="staff-loading" hidden>Reading the staff ledger…</p>
+    <p class="acc__error" id="staff-error" role="alert" hidden></p>
+
+    <div class="acc__kpis">
+      <div class="kpi"><p class="kpi__label">Workers</p><p class="kpi__value" id="k-workers">0</p><p class="kpi__note" id="k-workers-note"></p></div>
+      <div class="kpi"><p class="kpi__label">Days worked</p><p class="kpi__value" id="k-days">0</p><p class="kpi__note">daily wage entries</p></div>
+      <div class="kpi"><p class="kpi__label">Leave days</p><p class="kpi__value" id="k-leave">0</p><p class="kpi__note">this month</p></div>
+      <div class="kpi kpi--money"><p class="kpi__label">Earned</p><p class="kpi__value" id="k-earned">₹0</p><p class="kpi__note">work + salary + extra</p></div>
+      <div class="kpi kpi--money"><p class="kpi__label">Paid</p><p class="kpi__value" id="k-paid">₹0</p><p class="kpi__note">advances + payments</p></div>
+      <div class="kpi kpi--money"><p class="kpi__label">Balance</p><p class="kpi__value" id="k-balance">₹0</p><p class="kpi__note" id="k-balance-note">this month</p></div>
+    </div>
+
+    <div class="staff-grid">
+      <section class="panel">
+        <div class="panel__head">
+          <h2 class="h3">Workers</h2>
+          <button class="btn btn--small btn--text" type="button" id="staff-add-worker">Add worker</button>
+        </div>
+        <div class="staff-workers" id="staff-workers"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel__head">
+          <h2 class="h3" id="entry-title">Add entry</h2>
+          <p class="panel__note">Salary, daily work, leave, extra work, advance or payment.</p>
+        </div>
+        <form class="staff-form" id="staff-entry-form" novalidate>
+          <input type="hidden" id="entry-id">
+          <label class="field">
+            <span class="field__label">Worker</span>
+            <select id="entry-worker" required></select>
+          </label>
+          <div class="staff-form__row">
+            <label class="field">
+              <span class="field__label">Date</span>
+              <input type="date" id="entry-date">
+            </label>
+            <label class="field">
+              <span class="field__label">Type</span>
+              <select id="entry-type">
+                <option value="work">Work / daily wage</option>
+                <option value="salary">Salary</option>
+                <option value="extra">Extra work</option>
+                <option value="leave">Leave</option>
+                <option value="advance">Advance</option>
+                <option value="payment">Payment</option>
+              </select>
+            </label>
+          </div>
+          <div class="staff-form__row staff-form__row--three">
+            <label class="field">
+              <span class="field__label">Days</span>
+              <input type="number" id="entry-days" min="0" max="31" step="0.5" value="1">
+            </label>
+            <label class="field">
+              <span class="field__label">Hours</span>
+              <input type="number" id="entry-hours" min="0" max="24" step="0.5" value="0">
+            </label>
+            <label class="field">
+              <span class="field__label">Amount (₹)</span>
+              <input type="number" id="entry-amount" min="0" max="10000000" step="1" placeholder="auto">
+            </label>
+          </div>
+          <label class="field">
+            <span class="field__label">Note</span>
+            <input type="text" id="entry-note" maxlength="500" placeholder="Evening shift, paid by UPI…">
+          </label>
+          <div class="staff-form__actions">
+            <button class="btn" type="submit" id="entry-save">Save entry</button>
+            <button class="linkbtn" type="button" id="entry-cancel" hidden>Cancel edit</button>
+          </div>
+          <p class="panel__note" id="entry-hint"></p>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel" id="worker-panel" hidden>
+      <div class="panel__head">
+        <h2 class="h3" id="worker-title">Add worker</h2>
+      </div>
+      <form class="staff-form staff-form--worker" id="worker-form" novalidate>
+        <input type="hidden" id="worker-id">
+        <div class="staff-form__row">
+          <label class="field">
+            <span class="field__label">Name</span>
+            <input type="text" id="worker-name" required maxlength="80">
+          </label>
+          <label class="field">
+            <span class="field__label">Role</span>
+            <input type="text" id="worker-role" maxlength="80" placeholder="Cook, gardener, manager…">
+          </label>
+        </div>
+        <div class="staff-form__row staff-form__row--three">
+          <label class="field">
+            <span class="field__label">Pay type</span>
+            <select id="worker-pay-type">
+              <option value="daily">Daily wage</option>
+              <option value="salaried">Salaried</option>
+              <option value="monthly">Monthly wage</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">Rate (₹)</span>
+            <input type="number" id="worker-rate" min="0" max="10000000" step="1">
+          </label>
+          <label class="field">
+            <span class="field__label">Phone</span>
+            <input type="tel" id="worker-phone" maxlength="20">
+          </label>
+        </div>
+        <div class="staff-form__row">
+          <label class="field">
+            <span class="field__label">Start date</span>
+            <input type="date" id="worker-start">
+          </label>
+          <label class="field field--check">
+            <span class="field__label">Active</span>
+            <input type="checkbox" id="worker-active" checked>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field__label">Notes</span>
+          <input type="text" id="worker-notes" maxlength="500">
+        </label>
+        <div class="staff-form__actions">
+          <button class="btn" type="submit" id="worker-save">Save worker</button>
+          <button class="linkbtn" type="button" id="worker-cancel" hidden>Cancel</button>
+        </div>
+        <p class="panel__note" id="worker-hint"></p>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="h3">Entries</h2>
+        <p class="panel__note" id="entries-note"></p>
+      </div>
+      <div class="tablewrap">
+        <table class="booktable staff-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Worker</th>
+              <th scope="col">Type</th>
+              <th scope="col">Days / hours</th>
+              <th scope="col" class="acc__num">Amount</th>
+              <th scope="col">Note</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="staff-entries"></tbody>
+        </table>
+      </div>
+      <p class="panel__note" id="entries-empty" hidden>No entries for this month yet.</p>
+    </section>
+
+    <p class="dash__foot">A worker’s balance is earned minus paid. Daily work can fill the amount from the daily rate; monthly salary can fill from the monthly rate. Import a CSV exported from Odoo or enter rows here.</p>
+  </section>
+
+  <div class="dash-loading" id="loading" hidden>
+    <span class="dash-spinner" aria-hidden="true"></span>
+    <p>Working…</p>
+  </div>
+</main>
+
+<footer class="site-footer" id="contact">
+  <p>EKA Forest · Vattavada, Kerala</p>
+</footer>
+
+<script src="../../assets/booking-config.js?v=7"></script>
+<script src="../../assets/staff.js?v=1" defer></script>
+</body>
+</html>

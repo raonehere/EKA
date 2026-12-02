@@ -1,0 +1,63 @@
+/* ==========================================================================
+   EKA Forest, staff & wages (owner only)
+   Builds on owner.css and accounts.css.
+   ========================================================================== */
+
+.staff-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
+.staff-grid > .panel{margin:0}
+
+.staff-workers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.staff-worker{
+  padding:14px 16px;border:1px solid rgba(101,67,48,.24);border-radius:14px;
+  background:rgba(233,237,239,.28);
+}
+.staff-worker--inactive{opacity:.58}
+.staff-worker__head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.staff-worker__head h3{margin:0;font:400 17px/1.2 var(--f-head);letter-spacing:.02em;color:var(--brown)}
+.staff-worker__role{margin:3px 0 0;font-size:11.5px;line-height:16px;opacity:.66}
+.staff-worker__pay{
+  flex:0 0 auto;font:400 9px/1.4 var(--f-head);letter-spacing:.12em;text-transform:uppercase;
+  padding:5px 8px;border-radius:999px;background:rgba(101,67,48,.1);color:var(--brown);
+}
+.staff-worker__rate{margin:9px 0 0;font-size:12px;line-height:17px;opacity:.75}
+.staff-worker__money{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(101,67,48,.16)}
+.staff-worker__money span{display:block;font:400 8.5px/1.3 var(--f-head);letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+.staff-worker__money strong{display:block;margin-top:3px;font:400 15px/1.2 var(--f-head);color:var(--brown);font-variant-numeric:tabular-nums}
+.staff-worker__money strong.is-negative{color:#8c2f1f}
+.staff-worker__meta{margin:9px 0 0;font-size:11px;line-height:16px;opacity:.62}
+.staff-worker__actions{display:flex;gap:8px;margin-top:11px}
+
+.staff-form{display:flex;flex-direction:column;gap:12px}
+.staff-form__row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.staff-form__row--three{grid-template-columns:1fr 1fr 1fr}
+.staff-form .field{margin:0}
+.staff-form .field__label{display:block;margin-bottom:5px}
+.staff-form input[type="text"],
+.staff-form input[type="number"],
+.staff-form input[type="date"],
+.staff-form input[type="tel"],
+.staff-form select{
+  width:100%;min-width:0;font:400 14px/20px var(--f-body);color:var(--brown);
+  background:rgba(233,237,239,.35);border:1px solid rgba(101,67,48,.32);border-radius:10px;padding:8px 10px;
+}
+.staff-form input:focus,.staff-form select:focus{outline:none;border-color:var(--brown);background:rgba(233,237,239,.7)}
+.staff-form__actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.field--check{display:flex;flex-direction:column;justify-content:flex-end}
+.field--check input{width:20px;height:20px;accent-color:#654330;margin:0 0 4px}
+
+.staff-table td{vertical-align:middle}
+.staff-table .cell__actions{white-space:nowrap}
+.chip--staff-work{background:rgba(64,94,61,.14);color:#2f4a2d}
+.chip--staff-salary{background:rgba(165,90,28,.14);color:#8c5a12}
+.chip--staff-extra{background:rgba(101,67,48,.14);color:var(--brown)}
+.chip--staff-leave{background:rgba(101,67,48,.08);color:#6b5a4b}
+.chip--staff-advance{background:rgba(140,47,31,.1);color:#8c2f1f}
+.chip--staff-payment{background:rgba(47,74,45,.18);color:#2f4a2d}
+
+@media (max-width:980px){
+  .staff-grid{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .staff-form__row,.staff-form__row--three{grid-template-columns:1fr}
+  .staff-worker__money{grid-template-columns:1fr 1fr 1fr}
+}
