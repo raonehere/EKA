@@ -12,7 +12,7 @@
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
-<link rel="stylesheet" href="../../assets/staff.css?v=1">
+<link rel="stylesheet" href="../../assets/staff.css?v=2">
 </head>
 <body>
 
@@ -69,78 +69,67 @@
     <p class="acc__loading" id="staff-loading" hidden>Reading the staff ledger…</p>
     <p class="acc__error" id="staff-error" role="alert" hidden></p>
 
-    <div class="acc__kpis">
-      <div class="kpi"><p class="kpi__label">Workers</p><p class="kpi__value" id="k-workers">0</p><p class="kpi__note" id="k-workers-note"></p></div>
-      <div class="kpi"><p class="kpi__label">Days worked</p><p class="kpi__value" id="k-days">0</p><p class="kpi__note">daily wage entries</p></div>
-      <div class="kpi"><p class="kpi__label">Leave days</p><p class="kpi__value" id="k-leave">0</p><p class="kpi__note">this month</p></div>
-      <div class="kpi kpi--money"><p class="kpi__label">Earned</p><p class="kpi__value" id="k-earned">₹0</p><p class="kpi__note">work + salary + extra</p></div>
-      <div class="kpi kpi--money"><p class="kpi__label">Paid</p><p class="kpi__value" id="k-paid">₹0</p><p class="kpi__note">advances + payments</p></div>
-      <div class="kpi kpi--money"><p class="kpi__label">Balance</p><p class="kpi__value" id="k-balance">₹0</p><p class="kpi__note" id="k-balance-note">this month</p></div>
-    </div>
-
-    <div class="staff-grid">
-      <section class="panel">
-        <div class="panel__head">
-          <h2 class="h3">Workers</h2>
-          <button class="btn btn--small btn--text" type="button" id="staff-add-worker">Add worker</button>
-        </div>
-        <div class="staff-workers" id="staff-workers"></div>
-      </section>
-
-      <section class="panel">
-        <div class="panel__head">
-          <h2 class="h3" id="entry-title">Add entry</h2>
-          <p class="panel__note">Salary, daily work, leave, extra work, advance or payment.</p>
-        </div>
-        <form class="staff-form" id="staff-entry-form" novalidate>
-          <input type="hidden" id="entry-id">
+    <section class="panel panel--entry" id="entry-panel">
+      <div class="panel__head">
+        <h2 class="h3" id="entry-title">Add entry</h2>
+        <p class="panel__note">Salary, daily work, leave, extra work, advance or payment.</p>
+      </div>
+      <form class="staff-form staff-form--entry" id="staff-entry-form" novalidate>
+        <input type="hidden" id="entry-id">
+        <div class="staff-form__row staff-form__row--three">
           <label class="field">
             <span class="field__label">Worker</span>
             <select id="entry-worker" required></select>
           </label>
-          <div class="staff-form__row">
-            <label class="field">
-              <span class="field__label">Date</span>
-              <input type="date" id="entry-date">
-            </label>
-            <label class="field">
-              <span class="field__label">Type</span>
-              <select id="entry-type">
-                <option value="work">Work / daily wage</option>
-                <option value="salary">Salary</option>
-                <option value="extra">Extra work</option>
-                <option value="leave">Leave</option>
-                <option value="advance">Advance</option>
-                <option value="payment">Payment</option>
-              </select>
-            </label>
-          </div>
-          <div class="staff-form__row staff-form__row--three">
-            <label class="field">
-              <span class="field__label">Days</span>
-              <input type="number" id="entry-days" min="0" max="31" step="0.5" value="1">
-            </label>
-            <label class="field">
-              <span class="field__label">Hours</span>
-              <input type="number" id="entry-hours" min="0" max="24" step="0.5" value="0">
-            </label>
-            <label class="field">
-              <span class="field__label">Amount (₹)</span>
-              <input type="number" id="entry-amount" min="0" max="10000000" step="1" placeholder="auto">
-            </label>
-          </div>
+          <label class="field">
+            <span class="field__label">Date</span>
+            <input type="date" id="entry-date">
+          </label>
+          <label class="field">
+            <span class="field__label">Type</span>
+            <select id="entry-type">
+              <option value="work">Work / daily wage</option>
+              <option value="salary">Salary</option>
+              <option value="extra">Extra work</option>
+              <option value="leave">Leave</option>
+              <option value="advance">Advance</option>
+              <option value="payment">Payment</option>
+            </select>
+          </label>
+        </div>
+        <div class="staff-form__row staff-form__row--four">
+          <label class="field">
+            <span class="field__label">Days</span>
+            <input type="number" id="entry-days" min="0" max="31" step="0.5" value="1">
+          </label>
+          <label class="field">
+            <span class="field__label">Hours</span>
+            <input type="number" id="entry-hours" min="0" max="24" step="0.5" value="0">
+          </label>
+          <label class="field">
+            <span class="field__label">Amount (₹)</span>
+            <input type="number" id="entry-amount" min="0" max="10000000" step="1" placeholder="auto">
+          </label>
           <label class="field">
             <span class="field__label">Note</span>
             <input type="text" id="entry-note" maxlength="500" placeholder="Evening shift, paid by UPI…">
           </label>
-          <div class="staff-form__actions">
-            <button class="btn" type="submit" id="entry-save">Save entry</button>
-            <button class="linkbtn" type="button" id="entry-cancel" hidden>Cancel edit</button>
-          </div>
-          <p class="panel__note" id="entry-hint"></p>
-        </form>
-      </section>
-    </div>
+        </div>
+        <div class="staff-form__actions">
+          <button class="btn" type="submit" id="entry-save">Save entry</button>
+          <button class="linkbtn" type="button" id="entry-cancel" hidden>Cancel edit</button>
+        </div>
+        <p class="panel__note" id="entry-hint"></p>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="h3">Workers</h2>
+        <button class="btn btn--small btn--text" type="button" id="staff-add-worker">Add worker</button>
+      </div>
+      <div class="staff-workers" id="staff-workers"></div>
+    </section>
 
     <section class="panel" id="worker-panel" hidden>
       <div class="panel__head">
@@ -220,6 +209,21 @@
         </table>
       </div>
       <p class="panel__note" id="entries-empty" hidden>No entries for this month yet.</p>
+    </section>
+
+    <section class="panel" id="staff-insights">
+      <div class="panel__head">
+        <h2 class="h3">Month insights</h2>
+        <p class="panel__note">Totals for the selected month.</p>
+      </div>
+      <div class="acc__kpis">
+        <div class="kpi"><p class="kpi__label">Workers</p><p class="kpi__value" id="k-workers">0</p><p class="kpi__note" id="k-workers-note"></p></div>
+        <div class="kpi"><p class="kpi__label">Days worked</p><p class="kpi__value" id="k-days">0</p><p class="kpi__note">daily wage entries</p></div>
+        <div class="kpi"><p class="kpi__label">Leave days</p><p class="kpi__value" id="k-leave">0</p><p class="kpi__note">this month</p></div>
+        <div class="kpi kpi--money"><p class="kpi__label">Earned</p><p class="kpi__value" id="k-earned">₹0</p><p class="kpi__note">work + salary + extra</p></div>
+        <div class="kpi kpi--money"><p class="kpi__label">Paid</p><p class="kpi__value" id="k-paid">₹0</p><p class="kpi__note">advances + payments</p></div>
+        <div class="kpi kpi--money"><p class="kpi__label">Balance</p><p class="kpi__value" id="k-balance">₹0</p><p class="kpi__note" id="k-balance-note">this month</p></div>
+      </div>
     </section>
 
     <p class="dash__foot">A worker’s balance is earned minus paid. Daily work can fill the amount from the daily rate; monthly salary can fill from the monthly rate. Import a CSV exported from Odoo or enter rows here.</p>

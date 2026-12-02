@@ -6,6 +6,10 @@
 .staff-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
 .staff-grid > .panel{margin:0}
 
+.staff-form--entry{max-width:1000px}
+.staff-form__row--four{grid-template-columns:1fr 1fr 1fr 1.6fr}
+#staff-insights .acc__kpis{margin-bottom:0}
+
 .staff-workers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .staff-worker{
   padding:14px 16px;border:1px solid rgba(101,67,48,.24);border-radius:14px;
@@ -56,8 +60,9 @@
 
 @media (max-width:980px){
   .staff-grid{grid-template-columns:1fr}
+  .staff-form__row--four{grid-template-columns:1fr 1fr}
 }
 @media (max-width:640px){
-  .staff-form__row,.staff-form__row--three{grid-template-columns:1fr}
+  .staff-form__row,.staff-form__row--three,.staff-form__row--four{grid-template-columns:1fr}
   .staff-worker__money{grid-template-columns:1fr 1fr 1fr}
 }
