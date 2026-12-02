@@ -36,13 +36,17 @@
     salesNote: $('#sales-note'), salesCount: $('#sales-count'), salesWaiting: $('#sales-waiting'),
     salesDiff: $('#sales-diff'),
     salesTotal: $('#sales-total'),
+    summaryMonthly: $('#summary-monthly'), summaryWeekly: $('#summary-weekly'),
+    monthlySummary: $('#monthly-summary'), monthlySummaryNote: $('#monthly-summary-note'),
+    weeklyRows: $('#weekly-rows'), weekBookings: $('#week-bookings'), weekGuests: $('#week-guests'),
+    weekAdvance: $('#week-advance'), weekSales: $('#week-sales'), weekBalance: $('#week-balance'),
     expNote: $('#exp-note'), expRunning: $('#exp-running'), expAssets: $('#exp-assets'),
     expSalaries: $('#exp-salaries'), expFood: $('#exp-food'), expTotal: $('#exp-total'),
     dlSales: $('#dl-sales'), dlExp: $('#dl-exp'), dlFull: $('#dl-full')
   };
   if (!el.dash) return;
 
-  var state = { key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0 };
+  var state = { key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0, view: 'monthly' };
 
   /* ---------------- helpers ---------------------------------------------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -97,6 +101,112 @@
   /* What a booking brings in: the total agreed for the stay. */
   function netOf(b) { return Math.max(0, num(b.total)); }
   function isSale(b) { return b.status === 'Confirmed'; }
+
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function monthShort(key) {
+    var p = parts(key);
+    return new Date(p.y, p.m - 1, 1).toLocaleDateString('en-IN', { month: 'short' });
+  }
+
+  function weeksInMonth(key) {
+    var total = daysIn(key), out = [];
+    for (var start = 1; start <= total; start += 7) {
+      var end = Math.min(start + 6, total);
+      out.push({
+        start: dayDate(key, start),
+        end: dayDate(key, end),
+        label: start + '–' + end + ' ' + monthShort(key)
+      });
+    }
+    return out;
+  }
+
+  function confirmedRows() {
+    return rangeRows().filter(isSale);
+  }
+
+  function statsFor(rows) {
+    return {
+      bookings: rows.length,
+      guests: rows.reduce(function (n, b) { return n + num(b.guests) + num(b.children); }, 0),
+      advance: rows.reduce(function (n, b) { return n + num(b.advance); }, 0),
+      sales: rows.reduce(function (n, b) { return n + netOf(b); }, 0),
+      balance: rows.reduce(function (n, b) { return n + Math.max(0, num(b.total) - num(b.advance)); }, 0)
+    };
+  }
+
+  function renderMonthlySummary() {
+    if (!el.monthlySummary) return;
+    var s = statsFor(confirmedRows());
+    var sales = salesTotal();
+    var expenses = state.sheet ? state.sheet.total : null;
+    var net = state.sheet ? sales - state.sheet.netCosts : null;
+    var cards = [
+      { label: 'Confirmed bookings', value: String(s.bookings), note: 'checking in this month' },
+      { label: 'Guests', value: String(s.guests), note: 'adults + children' },
+      { label: 'Advance received', value: rupees(s.advance), note: 'confirmed bookings', money: true },
+      { label: 'Balance due', value: rupees(s.balance), note: 'total minus advance', money: true },
+      { label: 'Sales', value: rupees(sales), note: 'agreed totals', money: true },
+      { label: 'Expenses', value: expenses === null ? '—' : rupees(expenses), note: 'from expenses data', money: true },
+      { label: 'Net', value: net === null ? '—' : rupees(net), note: 'sales minus running costs', money: true }
+    ];
+    el.monthlySummary.innerHTML = cards.map(function (c) {
+      return '<div class="acc__stat' + (c.money ? ' acc__stat--money' : '') + '">' +
+        '<span>' + esc(c.label) + '</span>' +
+        '<strong>' + esc(c.value) + '</strong>' +
+        '<small>' + esc(c.note) + '</small></div>';
+    }).join('');
+    el.monthlySummaryNote.textContent = 'Monthly summary for ' + monthTitle(state.month) + '.';
+  }
+
+  function renderWeeklySummary() {
+    if (!el.weeklyRows) return;
+    var rows = confirmedRows();
+    var today = todayISO();
+    el.weeklyRows.innerHTML = weeksInMonth(state.month).map(function (w) {
+      var inWeek = rows.filter(function (b) { return b.checkIn >= w.start && b.checkIn <= w.end; });
+      var s = statsFor(inWeek);
+      var current = today >= w.start && today <= w.end;
+      return '<tr' + (current ? ' class="acc__week-current"' : '') + '>' +
+        '<td data-label="Week">' + esc(w.label) + '</td>' +
+        '<td data-label="Bookings">' + s.bookings + '</td>' +
+        '<td data-label="Guests">' + s.guests + '</td>' +
+        '<td data-label="Advance" class="acc__num">' + rupees(s.advance) + '</td>' +
+        '<td data-label="Sales" class="acc__num">' + rupees(s.sales) + '</td>' +
+        '<td data-label="Balance" class="acc__num">' + rupees(s.balance) + '</td>' +
+        '</tr>';
+    }).join('');
+
+    var total = statsFor(rows);
+    el.weekBookings.textContent = String(total.bookings);
+    el.weekGuests.textContent = String(total.guests);
+    el.weekAdvance.textContent = rupees(total.advance);
+    el.weekSales.textContent = rupees(total.sales);
+    el.weekBalance.textContent = rupees(total.balance);
+  }
+
+  function renderSummary() {
+    if (!el.summaryMonthly) return;
+    el.summaryMonthly.hidden = state.view !== 'monthly';
+    el.summaryWeekly.hidden = state.view !== 'weekly';
+    renderMonthlySummary();
+    renderWeeklySummary();
+  }
+
+  function setView(view) {
+    state.view = view === 'weekly' ? 'weekly' : 'monthly';
+    var tabs = document.querySelectorAll('.acc__tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var active = tabs[i].getAttribute('data-view') === state.view;
+      tabs[i].classList.toggle('is-active', active);
+      tabs[i].setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    renderSummary();
+  }
 
   /* ---------------- sample numbers (preview only) ------------------------ */
   function demoRows(key) {
@@ -310,6 +420,7 @@
     el.kSales.textContent = rupees(sales);
     el.kExp.textContent = state.sheet ? rupees(exp) : '—';
     el.kNet.textContent = state.sheet ? rupees(sales - running) : '—';
+    renderSummary();
   }
 
   /* ---------------- printed documents ------------------------------------ */
@@ -386,6 +497,13 @@
   /* ---------------- events ----------------------------------------------- */
   el.month.addEventListener('change', loadMonth);
   el.refresh.addEventListener('click', loadMonth);
+
+  var summaryTabs = document.querySelectorAll('.acc__tab');
+  for (var ti = 0; ti < summaryTabs.length; ti++) {
+    summaryTabs[ti].addEventListener('click', function () {
+      setView(this.getAttribute('data-view'));
+    });
+  }
 
   /* Opens WhatsApp with a short summary. WhatsApp asks which chat or group to send it to. */
   el.share.addEventListener('click', function () {

@@ -11,7 +11,7 @@
 <link rel="preload" href="../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/styles.css">
-<link rel="stylesheet" href="../assets/owner.css?v=5">
+<link rel="stylesheet" href="../assets/owner.css?v=6">
 </head>
 <body>
 
@@ -51,6 +51,7 @@
         <h1 class="h1">EKA Forest, right now</h1>
       </div>
       <div class="dash__tools">
+        <a class="btn btn--small btn--text" href="accounts/">Accounts</a>
         <button class="btn btn--small" type="button" id="refresh">Refresh</button>
         <button class="linkbtn" type="button" id="signout">Sign out</button>
       </div>
@@ -91,6 +92,15 @@
         <p class="kpi__note" id="kpi-review-note"></p>
       </div>
     </div>
+
+    <!-- insights -->
+    <section class="panel" id="insights-panel">
+      <div class="panel__head">
+        <h2 class="h3">Insights</h2>
+        <p class="panel__note" id="insights-note">People who arrived in the last 3 months.</p>
+      </div>
+      <div class="insights" id="insights"></div>
+    </section>
 
     <!-- occupancy -->
     <section class="panel">
@@ -162,7 +172,7 @@
           <option value="Confirmed">Confirmed</option>
         </select>
       </label>
-      <p class="panel__note">Price / guest is editable for every booking and defaults to ₹1,850 for regular stays. Saving it recalculates the total and balance and writes them straight to Notion.</p>
+      <p class="panel__note">Total amount is editable for every booking. Price / guest fills the total for an event, so leave it blank until the price is agreed. Balance is always total minus advance.</p>
       <div class="bulkbar" id="bulkbar" hidden>
         <p><strong id="bulk-count">0</strong> selected</p>
         <button class="btn btn--small" type="button" id="bulk-paid">Mark fully paid</button>
@@ -181,12 +191,22 @@
               <th scope="col">Total</th>
               <th scope="col">Balance</th>
               <th scope="col">Fully paid</th>
+              <th scope="col">Screenshot</th>
               <th scope="col">Status</th>
               <th scope="col">Do</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
+      </div>
+      <div class="tablesum" id="tablesum">
+        <div class="tablesum__item"><span>Bookings</span><strong id="sum-bookings">0</strong></div>
+        <div class="tablesum__item"><span>Guests</span><strong id="sum-guests">0</strong></div>
+        <div class="tablesum__item"><span>A-frame tents</span><strong id="sum-tents">0</strong></div>
+        <div class="tablesum__item"><span>Advance</span><strong id="sum-advance">₹0</strong></div>
+        <div class="tablesum__item"><span>Total</span><strong id="sum-total">₹0</strong></div>
+        <div class="tablesum__item tablesum__item--balance"><span>Balance</span><strong id="sum-balance">₹0</strong></div>
+        <div class="tablesum__item"><span>Fully paid</span><strong id="sum-paid">0</strong></div>
       </div>
     </section>
 
@@ -204,6 +224,6 @@
 </footer>
 
 <script src="../assets/booking-config.js?v=7"></script>
-<script src="../assets/owner.js?v=10" defer></script>
+<script src="../assets/owner.js?v=11" defer></script>
 </body>
 </html>
