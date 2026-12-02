@@ -385,16 +385,15 @@ The staff ledger lives in Notion, in two databases under the **EKA Staff** page:
 **Workers** and **Staff log**. The Worker reads and writes them with the same
 Notion integration as bookings.
 
-1. Create the **EKA Staff** page, then the two databases with the properties
-   listed below.
+1. Create the **EKA Staff** page (the Worker creates the two databases under it
+   if they are missing).
 2. Open the page as a full page → `•••` → **Connections** → connect the
    integration.
-3. Copy each database's ID from its URL (the 32-character code before `?v=`)
-   and set them in `worker/wrangler.toml`:
+3. Put the page ID in `worker/wrangler.toml` (the 32-character code in the page
+   URL):
 
    ```toml
-   NOTION_STAFF_WORKERS_DB = "…"
-   NOTION_STAFF_LOG_DB = "…"
+   NOTION_STAFF_PARENT_PAGE_ID = "16ae9b0205ce8333ae0e818439c56d25"
    ```
 
 4. Deploy:
@@ -402,6 +401,11 @@ Notion integration as bookings.
    ```
    wrangler deploy
    ```
+
+The Worker looks for databases named **Workers** and **Staff log** under that
+page and creates them on the first staff request if they are missing. To pin
+them instead, set `NOTION_STAFF_WORKERS_DB` and `NOTION_STAFF_LOG_DB` in
+`wrangler.toml`; the parent page is then optional.
 
 The token is the existing `NOTION_TOKEN` secret. If staff uses its own
 integration, set `NOTION_STAFF_TOKEN` instead and share the page with that

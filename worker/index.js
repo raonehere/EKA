@@ -1101,10 +1101,92 @@ function staffLogDb(env) { return clean(env.NOTION_STAFF_LOG_DB, 64); }
 /* Notion returns IDs with hyphens; URLs and env vars often omit them. */
 function notionId(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
 
+/* The two databases under the EKA Staff page. They can be given explicitly in
+   wrangler.toml, or the Worker can find them (and create them if missing) from
+   NOTION_STAFF_PARENT_PAGE_ID. */
+let STAFF_DBS = { key: '', at: 0, workers: '', log: '' };
+
+const STAFF_WORKERS_PROPS = {
+  Name: { title: {} },
+  Role: { rich_text: {} },
+  'Pay type': { select: { options: [{ name: 'Daily wage' }, { name: 'Salaried' }, { name: 'Monthly wage' }] } },
+  Rate: { number: { format: 'rupee' } },
+  Phone: { phone_number: {} },
+  Active: { checkbox: {} },
+  'Start date': { date: {} },
+  Notes: { rich_text: {} }
+};
+
+function staffLogProps(workersId) {
+  return {
+    Entry: { title: {} },
+    Worker: { relation: { database_id: workersId, type: 'single_property', single_property: {} } },
+    Date: { date: {} },
+    Type: { select: { options: [{ name: 'Work' }, { name: 'Salary' }, { name: 'Extra work' }, { name: 'Leave' }, { name: 'Advance' }, { name: 'Payment' }] } },
+    Days: { number: { format: 'number' } },
+    Hours: { number: { format: 'number' } },
+    Amount: { number: { format: 'rupee' } },
+    Note: { rich_text: {} }
+  };
+}
+
+async function staffListDatabases(env, parentId) {
+  const found = {};
+  let cursor = '';
+  for (let i = 0; i < 20; i++) {
+    const query = '?page_size=100' + (cursor ? '&start_cursor=' + encodeURIComponent(cursor) : '');
+    const data = await notionStaff(env, `/blocks/${parentId}/children${query}`);
+    for (const block of data.results || []) {
+      if (block.type !== 'child_database') continue;
+      const title = String((block.child_database && block.child_database.title) || '').trim().toLowerCase();
+      if (!found.workers && (title === 'workers' || title === 'staff' || title === 'employees')) found.workers = block.id;
+      if (!found.log && (title === 'staff log' || title === 'staff ledger' || title === 'staff entries' || title === 'entries' || title === 'wages')) found.log = block.id;
+    }
+    if (!data.has_more || !data.next_cursor) break;
+    cursor = data.next_cursor;
+  }
+  return found;
+}
+
+async function staffCreateDatabase(env, parentId, title, properties) {
+  const created = await notionStaff(env, '/databases', {
+    method: 'POST',
+    body: JSON.stringify({
+      parent: { type: 'page_id', page_id: parentId },
+      title: [{ type: 'text', text: { content: title } }],
+      properties
+    })
+  });
+  return created.id;
+}
+
+async function staffDbs(env) {
+  const explicitWorkers = staffWorkersDb(env);
+  const explicitLog = staffLogDb(env);
+  if (explicitWorkers && explicitLog) return { workers: explicitWorkers, log: explicitLog };
+
+  const parent = clean(env.NOTION_STAFF_PARENT_PAGE_ID, 64);
+  if (!parent) return { workers: explicitWorkers, log: explicitLog };
+
+  const key = notionId(parent);
+  if (STAFF_DBS.key === key && Date.now() - STAFF_DBS.at < 300000) {
+    return { workers: STAFF_DBS.workers, log: STAFF_DBS.log };
+  }
+
+  const found = await staffListDatabases(env, parent);
+  const workers = explicitWorkers || found.workers || await staffCreateDatabase(env, parent, 'Workers', STAFF_WORKERS_PROPS);
+  const log = explicitLog || found.log || await staffCreateDatabase(env, parent, 'Staff log', staffLogProps(workers));
+
+  STAFF_DBS = { key, at: Date.now(), workers, log };
+  return { workers, log };
+}
+
 function staffMissing(env) {
-  if (staffToken(env) && staffWorkersDb(env) && staffLogDb(env)) return null;
+  const hasIds = !!(staffWorkersDb(env) && staffLogDb(env));
+  const hasParent = !!clean(env.NOTION_STAFF_PARENT_PAGE_ID, 64);
+  if (staffToken(env) && (hasIds || hasParent)) return null;
   return json({
-    error: 'The Notion staff databases are not connected. Share the EKA Staff page with the integration, set NOTION_STAFF_WORKERS_DB and NOTION_STAFF_LOG_DB in worker/wrangler.toml, then deploy. See docs/booking-setup.md.'
+    error: 'The Notion staff ledger is not connected. Share the EKA Staff page with the integration, set NOTION_STAFF_PARENT_PAGE_ID (or the two database IDs) in worker/wrangler.toml, then deploy. See docs/booking-setup.md.'
   }, 503);
 }
 
@@ -1201,7 +1283,8 @@ async function staffQueryAll(env, databaseId, filter) {
 }
 
 async function staffFindWorkerByName(env, name) {
-  const data = await notionStaff(env, `/databases/${staffWorkersDb(env)}/query`, {
+  const dbs = await staffDbs(env);
+  const data = await notionStaff(env, `/databases/${dbs.workers}/query`, {
     method: 'POST',
     body: JSON.stringify({
       filter: { property: 'Name', title: { equals: name } },
@@ -1213,9 +1296,10 @@ async function staffFindWorkerByName(env, name) {
 
 async function staffGetWorkerPage(env, id) {
   if (!id) return null;
+  const dbs = await staffDbs(env);
   try {
     const page = await notionStaff(env, `/pages/${id}`);
-    if (page && page.parent && notionId(page.parent.database_id) === notionId(staffWorkersDb(env))) return page;
+    if (page && page.parent && notionId(page.parent.database_id) === notionId(dbs.workers)) return page;
   } catch { /* fall through */ }
   return null;
 }
@@ -1247,9 +1331,10 @@ async function staffSaveWorker(env, body) {
     return { id: page.id };
   }
 
+  const dbs = await staffDbs(env);
   const created = await notionStaff(env, '/pages', {
     method: 'POST',
-    body: JSON.stringify({ parent: { database_id: staffWorkersDb(env) }, properties: props })
+    body: JSON.stringify({ parent: { database_id: dbs.workers }, properties: props })
   });
   return { id: created.id };
 }
@@ -1263,6 +1348,7 @@ async function staffSaveEntry(env, body) {
   const workerPage = await staffGetWorkerPage(env, workerId);
   if (!workerPage) return { error: 'Pick a worker.' };
   const worker = staffWorkerOut(workerPage);
+  const dbs = await staffDbs(env);
 
   const date = isDate(body.date) ? body.date : todayIST();
   const type = entryTypeOf(body.type);
@@ -1291,7 +1377,7 @@ async function staffSaveEntry(env, body) {
   if (id) {
     try {
       const page = await notionStaff(env, `/pages/${id}`);
-      if (page && page.parent && notionId(page.parent.database_id) === notionId(staffLogDb(env))) {
+      if (page && page.parent && notionId(page.parent.database_id) === notionId(dbs.log)) {
         await notionStaff(env, `/pages/${id}`, { method: 'PATCH', body: JSON.stringify({ properties: props }) });
         return { id };
       }
@@ -1300,7 +1386,7 @@ async function staffSaveEntry(env, body) {
 
   const created = await notionStaff(env, '/pages', {
     method: 'POST',
-    body: JSON.stringify({ parent: { database_id: staffLogDb(env) }, properties: props })
+    body: JSON.stringify({ parent: { database_id: dbs.log }, properties: props })
   });
   return { id: created.id };
 }
@@ -1355,9 +1441,10 @@ async function ownerStaff(request, env) {
   const last = key + '-' + String(daysInMonth(key)).padStart(2, '0');
 
   try {
+    const dbs = await staffDbs(env);
     const [workerPages, entryPages] = await Promise.all([
-      staffQueryAll(env, staffWorkersDb(env)),
-      staffQueryAll(env, staffLogDb(env))
+      staffQueryAll(env, dbs.workers),
+      staffQueryAll(env, dbs.log)
     ]);
     const workers = workerPages.map(staffWorkerOut)
       .sort((a, b) => (Number(b.active) - Number(a.active)) || a.name.localeCompare(b.name));
@@ -1439,7 +1526,8 @@ async function ownerStaffDelete(request, env) {
 
   try {
     if (kind === 'worker') {
-      const entries = await staffQueryAll(env, staffLogDb(env), {
+      const dbs = await staffDbs(env);
+      const entries = await staffQueryAll(env, dbs.log, {
         property: 'Worker',
         relation: { contains: id }
       });
@@ -1477,7 +1565,7 @@ async function ownerStaffImport(request, env) {
       else savedWorkers++;
     }
 
-    const all = await staffQueryAll(env, staffWorkersDb(env));
+    const all = await staffQueryAll(env, (await staffDbs(env)).workers);
     const byName = new Map(all.map(page => [staffWorkerOut(page).name.toLowerCase(), page.id]));
 
     for (const e of entries) {
