@@ -77,24 +77,30 @@ and a booking still saves.
 | `Source` | Select | `Website` / `WhatsApp` / `Manual` |
 | `Terms accepted` | Date | **time on**, proof the guest accepted the advance terms |
 | `Stay type` | Select | `Regular` or `Event`, chosen by the guest on the details step |
-| `Price per guest` | Number | the agreed price per guest. Regular stays start at `1850`; event stays are filled in by the owner |
-| `Total amount` | Number | the full price for the stay |
-| `Balance` | Number | `Total amount` minus `Advance` |
-| `Fully paid` | Checkbox | an owner-only note for when the balance has been settled. It does not change the price, advance or balance |
+| `Price per guest` | Number | a helper rate. Regular stays start at `1850`; event stays stay blank until you agree a price |
+| `Total amount` | Number | the full price for the stay. This is the billing figure the accounts use |
+| `Balance` | Number | always `Total amount` minus `Advance`, never below zero |
+| `Fully paid` | Checkbox | an owner-only note for when the balance has been settled. It is informational and does not change the price, advance or balance |
 | `Lunches` | Number | lunches per person, used when the owner recalculates a booking |
 | `Children under 5` | Number | free children, so the 5-to-10 half rate can be worked out |
 
 `Total amount` and `Balance` are written by the Worker when the booking is made
-for a regular stay. For an event stay the guest pays the advance, `Total amount`
-and `Balance` stay empty until the owner types the agreed `Price per guest` in
-the dashboard. The Worker then calculates both:
+for a regular stay. For an event stay the guest pays the advance and both stay
+blank, with no default price: agree the price on WhatsApp, then either type the
+`Total amount` directly or type `Price per guest` in the dashboard. The Worker
+then calculates the rest:
 
 ```
 stay  = (adults × price per guest + children 5–10 × half price) × nights
 lunch = lunches per person × (adults + children 5–10) × ₹250
 total = stay + lunch
-balance = total − advance
+balance = max(0, total − advance)
 ```
+
+`Total amount` is the source of truth. Editing it in the dashboard recalculates
+the balance straight away; `Price per guest` is only a helper that fills the
+total from the published rate. A cancelled booking has its advance, total,
+balance and price zeroed in Notion, and `Fully paid` is cleared.
 
 On the first save the Worker tries to add the optional columns itself; if Notion
 does not allow that, add them by hand with the types above.
@@ -339,15 +345,35 @@ What it shows:
 | Arriving / Leaving today | today's movements, each with a one-tap WhatsApp link |
 | Advance received | money you have marked `Confirmed` |
 | Waiting for you | money sitting in `Payment review`, plus unpaid forms |
+| Insights | people who arrived in the last three months, month by month |
 | Occupancy | seven months, nights sold ÷ (11 tents × nights in month) |
-| Next 30 days | every booking with **Confirm** and **Cancel** buttons |
+| Next 30 days | every booking with **Confirm** and **Cancel** buttons, an editable total and a screenshot link |
+| Totals | bookings, guests, tents, advance, total, balance and fully-paid count for the rows shown |
 | Send today's update | the message for the property manager (see section 9) |
 
 The buttons write straight back to Notion: **Confirm** sets `Booking status = Confirmed`
-and stamps `Paid at`; **Cancel** sets `Cancelled` and frees the nights.
+and stamps `Paid at`; **Cancel** sets `Cancelled`, frees the nights and zeroes
+the advance, total, balance and price. **Accounts** at the top opens the monthly
+accounts page.
+
+The screenshot column opens the guest's UPI payment screenshot through the
+Worker, so the link is refreshed each time and does not expire with Notion's
+signed file URLs.
 
 Everything is read live from Notion, so a booking made in the dashboard or by a
 guest appears in the other within a refresh.
+
+### Monthly accounts
+
+Open **Accounts** from the dashboard, or go to `/owner/accounts/`. Choose a
+month to see confirmed sales, expenses and net. **Summary insights** has two
+views:
+
+- **Monthly** — confirmed bookings, guests, advance received, balance due,
+  sales, expenses and net for the selected month.
+- **Weekly** — the same booking and money totals split into the weeks of the
+  selected month, by check-in date. Expenses stay monthly because the expenses
+  data is recorded monthly.
 
 ---
 

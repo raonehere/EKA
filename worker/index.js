@@ -13,8 +13,9 @@
  *   GET  /owner/summary       → numbers for the owner dashboard
  *   GET  /owner/digest        → one WhatsApp-ready message about today
  *   POST /owner/status        → confirm or cancel a booking from the dashboard
+ *   GET  /owner/screenshot    → open the guest's payment screenshot
  *   POST /owner/price         → set the agreed price per guest, total and balance
- *   POST /owner/update        → edit tents, advance or the fully-paid note
+ *   POST /owner/update        → edit total, tents, advance or the fully-paid note
  *   POST /owner/fully-paid    → mark several bookings fully paid
  *   POST /owner/block         → take tents out of sale for some nights (owner only)
  *
@@ -72,6 +73,7 @@ export default {
       else if (path === '/booking/cancel') res = await cancelBooking(request, env);
       else if (path === '/owner/summary' && request.method === 'GET') res = await ownerSummary(request, env);
       else if (path === '/owner/digest' && request.method === 'GET') res = await ownerDigest(request, env);
+      else if (path === '/owner/screenshot' && request.method === 'GET') res = await ownerScreenshot(request, env);
       else if (path === '/owner/status' && request.method === 'POST') res = await ownerStatus(request, env);
       else if (path === '/owner/price' && request.method === 'POST') res = await ownerPrice(request, env);
       else if (path === '/owner/update' && request.method === 'POST') res = await ownerUpdate(request, env);
@@ -674,8 +676,11 @@ function readBooking(page, env) {
   const total = num('total');
   const advance = num('advance');
   const stayType = String(pick(pr, P('stayType'))?.select?.name || '').toLowerCase() === 'event' ? 'event' : 'regular';
-  const balanceValue = pick(pr, P('balance'))?.number;
+  const status = pick(pr, P('status'))?.select?.name || '';
+  const cancelled = status === 'Cancelled';
   const priceValue = pick(pr, P('price'))?.number;
+  const shotFiles = pick(pr, P('screenshot'))?.files || [];
+  const shot = shotFiles.find(f => f?.file?.url || f?.external?.url);
 
   return {
     pageId: page.id,
@@ -690,14 +695,17 @@ function readBooking(page, env) {
     guests,
     childrenUnder10: num('children'),
     tents: Math.max(1, num('tents') || Math.ceil(guests / cap) || 1),
-    status: pick(pr, P('status'))?.select?.name || '',
+    status,
     type: pick(pr, P('type'))?.select?.name || 'Booking',
-    advance,
-    total,
-    balance: typeof balanceValue === 'number' ? balanceValue : Math.max(0, total - advance),
-    pricePerGuest: typeof priceValue === 'number' ? priceValue : (stayType === 'regular' && total ? (Number(env?.PRICE_PER_NIGHT) || 1850) : 0),
+    advance: cancelled ? 0 : advance,
+    total: cancelled ? 0 : total,
+    // Always calculated, so a stale Notion value cannot hide a real balance.
+    balance: cancelled ? 0 : Math.max(0, total - advance),
+    pricePerGuest: cancelled ? 0 : (typeof priceValue === 'number' ? priceValue : (stayType === 'regular' ? (Number(env?.PRICE_PER_NIGHT) || 1850) : 0)),
     visitType: stayType,
-    fullyPaid: !!pick(pr, P('fullyPaid'))?.checkbox,
+    fullyPaid: cancelled ? false : !!pick(pr, P('fullyPaid'))?.checkbox,
+    screenshot: !!shot,
+    screenshotName: shot?.name || '',
     lunches: num('lunches'),
     under5: num('under5'),
     notes: text(pick(pr, P('notes'))),
@@ -1042,10 +1050,18 @@ async function cancelBooking(request, env) {
     .filter(Boolean).join(' · ').slice(0, 1800);
 
   try {
+    try { await ensureColumns(env, ['advance', 'total', 'balance', 'price', 'fullyPaid']); }
+    catch (err) { console.error('cancel columns', err); }
     const C = await columns(env);
     await patchPage(env, page.id, {
       [C.status]: { select: { name: 'Cancelled' } },
-      [C.notes]: { rich_text: [{ text: { content: note } }] }
+      [C.notes]: { rich_text: [{ text: { content: note } }] },
+      // Cancelled bookings carry no money, so they never inflate sales or balances.
+      [C.advance]: { number: 0 },
+      [C.total]: { number: 0 },
+      [C.balance]: { number: 0 },
+      [C.price]: { number: 0 },
+      [C.fullyPaid]: { checkbox: false }
     });
   } catch (err) {
     console.error('cancel failed', err);
@@ -1126,14 +1142,17 @@ async function buildSummary(env) {
     const last = addDays(key + '-' + String(daysInMonth(key)).padStart(2, '0'), 1);
     const days = daysInMonth(key);
 
-    let sold = 0, guests = 0, confirmedAdvance = 0, reviewAdvance = 0, pendingAdvance = 0;
+    let sold = 0, guests = 0, arrived = 0, confirmedAdvance = 0, reviewAdvance = 0, pendingAdvance = 0;
     let count = 0, cancelled = 0;
 
     bookings.forEach(b => {
       if (monthKey(b.checkIn) === key) {
         if (b.status === 'Cancelled') { cancelled++; return; }
         count++;
-        if (b.status === 'Confirmed') { confirmedAdvance += b.advance; if (stayOf(b)) guests += b.guests + b.childrenUnder10; }
+        if (b.status === 'Confirmed') {
+          confirmedAdvance += b.advance;
+          if (stayOf(b)) { guests += b.guests + b.childrenUnder10; arrived++; }
+        }
         else if (b.status === 'Payment review') reviewAdvance += b.advance;
         else if (b.status === 'Pending payment') pendingAdvance += b.advance;
       }
@@ -1145,10 +1164,20 @@ async function buildSummary(env) {
       key, label: monthLabel(key), days,
       sold, capacity,
       occupancy: capacity ? Math.round((sold / capacity) * 100) : 0,
-      bookings: count, cancelled, guests,
+      bookings: count, arrived, cancelled, guests,
       confirmedAdvance, reviewAdvance, pendingAdvance
     };
   });
+
+  const currentMonth = monthKey(today);
+  const recentMonths = monthRows
+    .filter(m => m.key <= currentMonth)
+    .slice(-3)
+    .map(m => ({
+      key: m.key, label: m.label, guests: m.guests, bookings: m.arrived,
+      current: m.key === currentMonth
+    }));
+  const peopleLast3Months = recentMonths.reduce((n, m) => n + m.guests, 0);
 
   const tonight = bookings.filter(b => blocks(b) && b.checkIn <= today && today < b.checkOut);
   const tentsTonight = tonight.reduce((n, b) => n + b.tents, 0);
@@ -1188,6 +1217,7 @@ async function buildSummary(env) {
       guests: b.guests, children: b.childrenUnder10, tents: b.tents,
       status: b.status, advance: b.advance, total: b.total, balance: b.balance,
       pricePerGuest: b.pricePerGuest, visitType: b.visitType, fullyPaid: b.fullyPaid,
+      screenshot: b.screenshot, screenshotName: b.screenshotName,
       moves: b.moves, notes: b.notes
     }));
 
@@ -1204,6 +1234,10 @@ async function buildSummary(env) {
     tomorrow: { arrivals: tomorrowArrivals, departures: tomorrowDepartures },
     months: monthRows,
     money,
+    insights: {
+      last3Months: recentMonths,
+      peopleLast3Months
+    },
     changes: { today: changedToday, last7: changed7 },
     cancellations: { upcoming: cancelledUpcoming },
     upcoming
@@ -1216,7 +1250,8 @@ function slim(b) {
     checkIn: b.checkIn, checkOut: b.checkOut,
     guests: b.guests, children: b.childrenUnder10, tents: b.tents,
     status: b.status, advance: b.advance, total: b.total, balance: b.balance,
-    pricePerGuest: b.pricePerGuest, visitType: b.visitType, fullyPaid: b.fullyPaid
+    pricePerGuest: b.pricePerGuest, visitType: b.visitType, fullyPaid: b.fullyPaid,
+    screenshot: b.screenshot, screenshotName: b.screenshotName
   };
 }
 
@@ -1357,6 +1392,7 @@ async function ownerMonth(request, env) {
         guests: b.guests, children: b.childrenUnder10, tents: b.tents,
         status: b.status, total: b.total, balance: b.balance,
         pricePerGuest: b.pricePerGuest, visitType: b.visitType, fullyPaid: b.fullyPaid,
+        screenshot: b.screenshot, screenshotName: b.screenshotName,
         advance: b.advance
       }));
     return json({ month: key, days: daysInMonth(key), first, last, rows });
@@ -1391,7 +1427,7 @@ function digestText(s) {
     lines.push('Arriving today:');
     s.todayArrivals.forEach(b => {
       const kids = b.children ? `, ${b.children} children` : '';
-      const due = b.fullyPaid ? 0 : (b.total ? Math.max(0, b.total - (b.advance || 0)) : null);
+      const due = b.total ? Math.max(0, b.total - (b.advance || 0)) : null;
       const pay = due === null ? '' : `, advance ${money(b.advance)} paid, balance ${money(due)} to take`;
       lines.push(`• ${b.name}, ${b.guests} guests${kids}, ${b.tents} A-frame tent${b.tents === 1 ? '' : 's'} (${b.reference})${pay}`);
     });
@@ -1424,6 +1460,26 @@ async function ownerDigest(request, env) {
   }
 }
 
+/** Opens the payment screenshot stored in Notion. The dashboard links here so
+ *  the owner always gets a fresh signed URL, even when the page has been open
+ *  for a while. */
+async function ownerScreenshot(request, env) {
+  if (!ownerOk(request, env)) return new Response('Not found', { status: 404 });
+  const reference = clean(new URL(request.url).searchParams.get('r'), 40).toUpperCase();
+  if (!reference) return new Response('Missing booking reference.', { status: 400 });
+
+  const page = await findPageByReference(env, reference);
+  if (!page) return new Response('No booking with that reference.', { status: 404 });
+
+  const C = await columns(env);
+  const files = (page.properties || {})[C.screenshot]?.files || [];
+  const shot = files.find(f => f?.file?.url || f?.external?.url);
+  const url = shot?.file?.url || shot?.external?.url;
+  if (!url) return new Response('No payment screenshot for this booking.', { status: 404 });
+
+  return Response.redirect(url, 302);
+}
+
 async function ownerStatus(request, env) {
   if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
   let body;
@@ -1439,16 +1495,31 @@ async function ownerStatus(request, env) {
   const page = await findPageByReference(env, reference);
   if (!page) return json({ error: 'No booking with that reference.' }, 404);
 
+  try { await ensureColumns(env, ['advance', 'total', 'balance', 'price', 'fullyPaid']); }
+  catch (err) { console.error('cancel columns', err); }
   const C = await columns(env);
   const props = { [C.status]: { select: { name: status } } };
   if (status === 'Confirmed') props[C.paidAt] = { date: { start: new Date().toISOString() } };
+
+  // A cancelled booking no longer carries money. Zero every amount in Notion
+  // so the booking cannot inflate a total or a balance anywhere else.
+  if (status === 'Cancelled') {
+    props[C.advance] = { number: 0 };
+    props[C.total] = { number: 0 };
+    props[C.balance] = { number: 0 };
+    props[C.price] = { number: 0 };
+    props[C.fullyPaid] = { checkbox: false };
+  }
 
   try { await patchPage(env, page.id, props); }
   catch (err) {
     console.error('owner status failed', err);
     return json({ error: 'Notion rejected that change.' }, 502);
   }
-  return json({ ok: true, reference, status });
+  return json({
+    ok: true, reference, status,
+    ...(status === 'Cancelled' ? { advance: 0, total: 0, balance: 0, price: 0, fullyPaid: false } : {})
+  });
 }
 
 /** Owner sets the agreed price per guest for one booking, then the Worker
@@ -1475,22 +1546,18 @@ async function ownerPrice(request, env) {
   try { await ensureColumns(env, ['price', 'total', 'balance', 'lunches', 'under5']); }
   catch (err) { console.error('price columns', err); }
   const C = await columns(env);
+  const b = readBooking(page, env);
 
   if (!price) {
     try {
-      await patchPage(env, page.id, {
-        [C.price]: { number: null },
-        [C.total]: { number: null },
-        [C.balance]: { number: null }
-      });
+      await patchPage(env, page.id, { [C.price]: { number: null } });
     } catch (err) {
       console.error('owner price clear failed', err);
       return json({ error: 'Notion would not accept that change.' }, 502);
     }
-    return json({ ok: true, reference, price: null, total: null, balance: null });
+    return json({ ok: true, reference, price: null, total: b.total, balance: b.balance });
   }
 
-  const b = readBooking(page, env);
   const nights = Math.max(1, b.nights || 1);
   const under5 = Math.min(b.childrenUnder10, b.under5 || 0);
   const fiveToTen = Math.max(0, b.childrenUnder10 - under5);
@@ -1516,8 +1583,8 @@ async function ownerPrice(request, env) {
   return json({ ok: true, reference, price, total, balance, advance: b.advance, nights, stay, lunch });
 }
 
-/** Owner edits a booking's A-frame tents, advance, or fully-paid flag.
- *  Advancing the advance recalculates the balance from the stored total. */
+/** Owner edits a booking's total, A-frame tents, advance, or fully-paid flag.
+ *  The total is editable directly; the balance is always total minus advance. */
 async function ownerUpdate(request, env) {
   if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
   let body;
@@ -1529,13 +1596,15 @@ async function ownerUpdate(request, env) {
   const page = await findPageByReference(env, reference);
   if (!page) return json({ error: 'No booking with that reference.' }, 404);
 
-  try { await ensureColumns(env, ['tents', 'advance', 'balance', 'fullyPaid']); }
+  try { await ensureColumns(env, ['tents', 'advance', 'total', 'balance', 'fullyPaid']); }
   catch (err) { console.error('booking edit columns', err); }
   const C = await columns(env);
   const b = readBooking(page, env);
   const props = {};
   let nextTents = b.tents;
   let nextAdvance = b.advance;
+  let nextTotal = b.total;
+  let totalSet = b.total > 0;
   let nextPaid = b.fullyPaid;
 
   if ('tents' in body) {
@@ -1544,6 +1613,16 @@ async function ownerUpdate(request, env) {
       return json({ error: `A-frame tents must be between 1 and ${units(env)}.` }, 400);
     }
     props[C.tents] = { number: nextTents };
+  }
+
+  if ('total' in body) {
+    const empty = body.total === '' || body.total == null;
+    nextTotal = empty ? 0 : Math.round(Number(body.total));
+    if (!empty && (!isFinite(nextTotal) || nextTotal < 0 || nextTotal > 10000000)) {
+      return json({ error: 'Total amount must be between ₹0 and ₹1,00,00,000.' }, 400);
+    }
+    totalSet = !empty;
+    props[C.total] = { number: empty ? null : nextTotal };
   }
 
   if ('advance' in body) {
@@ -1561,11 +1640,9 @@ async function ownerUpdate(request, env) {
 
   if (!Object.keys(props).length) return json({ error: 'Nothing to update.' }, 400);
 
-  let balance = b.balance;
-  if ('advance' in body && b.total) {
-    balance = Math.max(0, b.total - nextAdvance);
-    props[C.balance] = { number: balance };
-  }
+  // Recalculated on every edit so the balance is never stale or blank.
+  const balance = totalSet ? Math.max(0, nextTotal - nextAdvance) : null;
+  props[C.balance] = { number: balance };
 
   try { await patchPage(env, page.id, props); }
   catch (err) {
@@ -1576,7 +1653,7 @@ async function ownerUpdate(request, env) {
   return json({
     ok: true, reference,
     tents: nextTents, advance: nextAdvance, fullyPaid: nextPaid,
-    total: b.total, balance
+    total: nextTotal, balance
   });
 }
 

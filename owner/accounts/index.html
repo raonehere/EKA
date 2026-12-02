@@ -12,7 +12,7 @@
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
-<link rel="stylesheet" href="../../assets/accounts.css?v=5">
+<link rel="stylesheet" href="../../assets/accounts.css?v=6">
 </head>
 <body>
 
@@ -70,6 +70,51 @@
       <div class="kpi"><p class="kpi__label">Expenses</p><p class="kpi__value" id="k-exp">₹0</p></div>
       <div class="kpi"><p class="kpi__label">Net</p><p class="kpi__value" id="k-net">₹0</p></div>
     </div>
+
+    <!-- ---------- summary insights ---------- -->
+    <section class="panel" id="summary-panel">
+      <div class="panel__head">
+        <h2 class="h3">Summary insights</h2>
+        <div class="acc__tabs" role="tablist" aria-label="Summary period">
+          <button class="acc__tab is-active" type="button" data-view="monthly" role="tab" aria-selected="true">Monthly</button>
+          <button class="acc__tab" type="button" data-view="weekly" role="tab" aria-selected="false">Weekly</button>
+        </div>
+      </div>
+
+      <div id="summary-monthly">
+        <div class="acc__summary" id="monthly-summary"></div>
+        <p class="panel__note" id="monthly-summary-note"></p>
+      </div>
+
+      <div id="summary-weekly" hidden>
+        <div class="tablewrap">
+          <table class="booktable">
+            <thead>
+              <tr>
+                <th scope="col">Week</th>
+                <th scope="col">Bookings</th>
+                <th scope="col">Guests</th>
+                <th scope="col" class="acc__num">Advance</th>
+                <th scope="col" class="acc__num">Sales</th>
+                <th scope="col" class="acc__num">Balance</th>
+              </tr>
+            </thead>
+            <tbody id="weekly-rows"></tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Month total</th>
+                <td id="week-bookings">0</td>
+                <td id="week-guests">0</td>
+                <td class="acc__num" id="week-advance">₹0</td>
+                <td class="acc__num" id="week-sales">₹0</td>
+                <td class="acc__num" id="week-balance">₹0</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="panel__note">Weekly sales count confirmed bookings by check-in date. Expenses are recorded monthly, so they stay in the monthly view.</p>
+      </div>
+    </section>
 
     <!-- ---------- 1. Sales (automatic) ---------- -->
     <section class="panel">
@@ -144,6 +189,6 @@
 </footer>
 
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/accounts.js?v=17" defer></script>
+<script src="../../assets/accounts.js?v=18" defer></script>
 </body>
 </html>
