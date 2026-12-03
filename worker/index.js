@@ -81,6 +81,11 @@ export default {
       else if (path === '/owner/block' && request.method === 'POST') res = await ownerBlock(request, env);
       else if (path === '/owner/month' && request.method === 'GET') res = await ownerMonth(request, env);
       else if (path === '/owner/expenses' && request.method === 'GET') res = await ownerExpenses(request, env);
+      else if (path === '/owner/staff' && request.method === 'GET') res = await ownerStaff(request, env);
+      else if (path === '/owner/staff/worker' && request.method === 'POST') res = await ownerStaffWorker(request, env);
+      else if (path === '/owner/staff/entry' && request.method === 'POST') res = await ownerStaffEntry(request, env);
+      else if (path === '/owner/staff/delete' && request.method === 'POST') res = await ownerStaffDelete(request, env);
+      else if (path === '/owner/staff/import' && request.method === 'POST') res = await ownerStaffImport(request, env);
       else res = json({ error: 'Not found' }, 404);
 
       if (!Object.keys(cors).length) return res;
@@ -154,11 +159,11 @@ function clean(v, max = 500) { return String(v == null ? '' : v).trim().slice(0,
 
 /* ----------------------------------------------------------------- notion */
 
-async function notion(env, path, init = {}, version) {
+async function notionWith(token, path, init = {}, version) {
   const res = await fetch(NOTION + path, {
     ...init,
     headers: {
-      authorization: `Bearer ${env.NOTION_TOKEN}`,
+      authorization: `Bearer ${token}`,
       'notion-version': version || NOTION_VERSION,
       'content-type': 'application/json',
       ...(init.headers || {})
@@ -173,6 +178,10 @@ async function notion(env, path, init = {}, version) {
     throw e;
   }
   return data;
+}
+
+async function notion(env, path, init = {}, version) {
+  return notionWith(env.NOTION_TOKEN, path, init, version);
 }
 
 /* ---------------------------------------------------------------- the schema */
@@ -1071,6 +1080,533 @@ async function cancelBooking(request, env) {
   return json({ ok: true, reference: booking.reference, status: 'Cancelled' }, 200, cors);
 }
 
+
+/* ----------------------------------------------------------------- staff */
+
+/* The staff ledger lives in two Notion databases:
+     Workers    one row per person
+     Staff log  one row per work day, salary, leave, advance or payment
+   Share the "EKA Staff" page with the integration, then set the two database
+   IDs in worker/wrangler.toml. The token is NOTION_TOKEN, or a separate
+   NOTION_STAFF_TOKEN when staff uses its own integration. */
+
+const STAFF_TYPES = ['work', 'salary', 'extra', 'leave', 'advance', 'payment'];
+const STAFF_PAY_TYPES = ['daily', 'salaried', 'monthly'];
+const STAFF_TYPE_LABEL = { work: 'Work', salary: 'Salary', extra: 'Extra work', leave: 'Leave', advance: 'Advance', payment: 'Payment' };
+const STAFF_PAY_LABEL = { daily: 'Daily wage', salaried: 'Salaried', monthly: 'Monthly wage' };
+
+function staffToken(env) { return env.NOTION_STAFF_TOKEN || env.NOTION_TOKEN || ''; }
+function staffWorkersDb(env) { return clean(env.NOTION_STAFF_WORKERS_DB, 64); }
+function staffLogDb(env) { return clean(env.NOTION_STAFF_LOG_DB, 64); }
+/* Notion returns IDs with hyphens; URLs and env vars often omit them. */
+function notionId(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
+
+/* The two databases under the EKA Staff page. They can be given explicitly in
+   wrangler.toml, or the Worker can find them (and create them if missing) from
+   NOTION_STAFF_PARENT_PAGE_ID. */
+let STAFF_DBS = { key: '', at: 0, workers: '', log: '' };
+
+const STAFF_WORKERS_PROPS = {
+  Name: { title: {} },
+  Role: { rich_text: {} },
+  'Pay type': { select: { options: [{ name: 'Daily wage' }, { name: 'Salaried' }, { name: 'Monthly wage' }] } },
+  Rate: { number: { format: 'rupee' } },
+  Phone: { phone_number: {} },
+  Active: { checkbox: {} },
+  'Start date': { date: {} },
+  Notes: { rich_text: {} }
+};
+
+function staffLogProps(workersId) {
+  return {
+    Entry: { title: {} },
+    Worker: { relation: { database_id: workersId, type: 'single_property', single_property: {} } },
+    Date: { date: {} },
+    Type: { select: { options: [{ name: 'Work' }, { name: 'Salary' }, { name: 'Extra work' }, { name: 'Leave' }, { name: 'Advance' }, { name: 'Payment' }] } },
+    Days: { number: { format: 'number' } },
+    Hours: { number: { format: 'number' } },
+    Amount: { number: { format: 'rupee' } },
+    Note: { rich_text: {} }
+  };
+}
+
+async function staffListDatabases(env, parentId) {
+  const found = {};
+  let cursor = '';
+  for (let i = 0; i < 20; i++) {
+    const query = '?page_size=100' + (cursor ? '&start_cursor=' + encodeURIComponent(cursor) : '');
+    const data = await notionStaff(env, `/blocks/${parentId}/children${query}`);
+    for (const block of data.results || []) {
+      if (block.type !== 'child_database') continue;
+      const title = String((block.child_database && block.child_database.title) || '').trim().toLowerCase();
+      if (!found.workers && (title === 'workers' || title === 'staff' || title === 'employees')) found.workers = block.id;
+      if (!found.log && (title === 'staff log' || title === 'staff ledger' || title === 'staff entries' || title === 'entries' || title === 'wages')) found.log = block.id;
+    }
+    if (!data.has_more || !data.next_cursor) break;
+    cursor = data.next_cursor;
+  }
+  return found;
+}
+
+async function staffCreateDatabase(env, parentId, title, properties) {
+  const created = await notionStaff(env, '/databases', {
+    method: 'POST',
+    body: JSON.stringify({
+      parent: { type: 'page_id', page_id: parentId },
+      title: [{ type: 'text', text: { content: title } }],
+      properties
+    })
+  });
+  return created.id;
+}
+
+async function staffDbs(env) {
+  const explicitWorkers = staffWorkersDb(env);
+  const explicitLog = staffLogDb(env);
+  if (explicitWorkers && explicitLog) return { workers: explicitWorkers, log: explicitLog };
+
+  const parent = clean(env.NOTION_STAFF_PARENT_PAGE_ID, 64);
+  if (!parent) return { workers: explicitWorkers, log: explicitLog };
+
+  const key = notionId(parent);
+  if (STAFF_DBS.key === key && Date.now() - STAFF_DBS.at < 300000) {
+    return { workers: STAFF_DBS.workers, log: STAFF_DBS.log };
+  }
+
+  const found = await staffListDatabases(env, parent);
+  const workers = explicitWorkers || found.workers || await staffCreateDatabase(env, parent, 'Workers', STAFF_WORKERS_PROPS);
+  const log = explicitLog || found.log || await staffCreateDatabase(env, parent, 'Staff log', staffLogProps(workers));
+
+  STAFF_DBS = { key, at: Date.now(), workers, log };
+  return { workers, log };
+}
+
+function staffMissing(env) {
+  const hasIds = !!(staffWorkersDb(env) && staffLogDb(env));
+  const hasParent = !!clean(env.NOTION_STAFF_PARENT_PAGE_ID, 64);
+  if (staffToken(env) && (hasIds || hasParent)) return null;
+  return json({
+    error: 'The Notion staff ledger is not connected. Share the EKA Staff page with the integration, set NOTION_STAFF_PARENT_PAGE_ID (or the two database IDs) in worker/wrangler.toml, then deploy. See docs/booking-setup.md.'
+  }, 503);
+}
+
+function staffErrorMessage(err, fallback) {
+  const status = Number(err && err.status) || 0;
+  if (status === 401 || status === 403) {
+    return 'Notion refused access. Share the EKA Staff page with the integration and allow insert content.';
+  }
+  if (status === 404) {
+    return 'The EKA Staff page or a database was not found. Check NOTION_STAFF_PARENT_PAGE_ID and share the page with the integration.';
+  }
+  if (status === 429) {
+    return 'Notion is rate-limiting requests. Wait a moment and try again.';
+  }
+  return fallback;
+}
+
+async function notionStaff(env, path, init = {}) {
+  return notionWith(staffToken(env), path, init);
+}
+
+/* Notion property builders. */
+function nTitle(s) { return { title: [{ type: 'text', text: { content: String(s || '').slice(0, 2000) } }] }; }
+function nRich(s) {
+  const v = String(s || '');
+  return { rich_text: v ? [{ type: 'text', text: { content: v.slice(0, 2000) } }] : [] };
+}
+function nNum(n) { return { number: Number.isFinite(Number(n)) ? Number(n) : 0 }; }
+function nSelect(name) { return name ? { select: { name } } : { select: null }; }
+function nCheck(v) { return { checkbox: !!v }; }
+function nDate(s) { return s ? { date: { start: s } } : { date: null }; }
+function nPhone(s) { return { phone_number: s ? String(s).slice(0, 40) : null }; }
+function nRelation(ids) { return { relation: (ids || []).filter(Boolean).map(id => ({ id })) }; }
+
+/* Notion property readers. */
+function pTitle(p) { return ((p && p.title) || []).map(t => t.plain_text || (t.text && t.text.content) || '').join('').trim(); }
+function pRich(p) { return ((p && p.rich_text) || []).map(t => t.plain_text || (t.text && t.text.content) || '').join('').trim(); }
+function pNum(p) { return p && typeof p.number === 'number' ? p.number : 0; }
+function pSelect(p) { return p && p.select && p.select.name ? p.select.name : ''; }
+function pCheck(p) { return !!(p && p.checkbox); }
+function pDate(p) { const d = p && p.date && p.date.start; return d ? String(d).slice(0, 10) : ''; }
+function pPhone(p) { return p && p.phone_number ? String(p.phone_number) : ''; }
+function pRelation(p) { return ((p && p.relation) || []).map(r => r.id).filter(Boolean); }
+
+function payTypeOf(v) {
+  const s = String(v || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+  if (s.includes('daily') || s === 'day') return 'daily';
+  if (s.includes('salar')) return 'salaried';
+  if (s.includes('month')) return 'monthly';
+  return 'daily';
+}
+
+function entryTypeOf(v) {
+  const s = String(v || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+  if (s.includes('advance') || s === 'adv') return 'advance';
+  if (s.includes('payment') || s === 'paid' || s.includes('payout')) return 'payment';
+  if (s.includes('leave') || s.includes('holiday') || s.includes('absent')) return 'leave';
+  if (s.includes('extra') || s.includes('overtime') || s.includes('bonus')) return 'extra';
+  if (s.includes('salary') || s.includes('payroll')) return 'salary';
+  return 'work';
+}
+
+function staffWorkerOut(page) {
+  const p = page.properties || {};
+  return {
+    id: page.id,
+    name: pTitle(p.Name) || 'Worker',
+    role: pRich(p.Role),
+    payType: payTypeOf(pSelect(p['Pay type'])),
+    rate: pNum(p.Rate),
+    phone: pPhone(p.Phone),
+    active: pCheck(p.Active),
+    startDate: pDate(p['Start date']),
+    notes: pRich(p.Notes)
+  };
+}
+
+function staffEntryOut(page) {
+  const p = page.properties || {};
+  return {
+    id: page.id,
+    workerId: pRelation(p.Worker)[0] || '',
+    date: pDate(p.Date),
+    type: entryTypeOf(pSelect(p.Type)),
+    days: pNum(p.Days),
+    hours: pNum(p.Hours),
+    amount: pNum(p.Amount),
+    note: pRich(p.Note)
+  };
+}
+
+async function staffQueryAll(env, databaseId, filter) {
+  const out = [];
+  let cursor = '';
+  for (let i = 0; i < 50; i++) {
+    const body = { page_size: 100 };
+    if (filter) body.filter = filter;
+    if (cursor) body.start_cursor = cursor;
+    const data = await notionStaff(env, `/databases/${databaseId}/query`, {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+    out.push(...(data.results || []));
+    if (!data.has_more || !data.next_cursor) break;
+    cursor = data.next_cursor;
+  }
+  return out;
+}
+
+async function staffFindWorkerByName(env, name) {
+  const dbs = await staffDbs(env);
+  const data = await notionStaff(env, `/databases/${dbs.workers}/query`, {
+    method: 'POST',
+    body: JSON.stringify({
+      filter: { property: 'Name', title: { equals: name } },
+      page_size: 1
+    })
+  });
+  return (data.results || [])[0] || null;
+}
+
+async function staffGetWorkerPage(env, id) {
+  if (!id) return null;
+  const dbs = await staffDbs(env);
+  try {
+    const page = await notionStaff(env, `/pages/${id}`);
+    if (page && page.parent && notionId(page.parent.database_id) === notionId(dbs.workers)) return page;
+  } catch { /* fall through */ }
+  return null;
+}
+
+async function staffSaveWorker(env, body) {
+  const name = clean(body.name || body.worker, 80);
+  if (!name) return { error: 'Worker name is required.' };
+  const rate = Math.round(Number(body.rate) || 0);
+  if (rate < 0 || rate > 10000000) return { error: 'Rate must be between ₹0 and ₹1,00,00,000.' };
+
+  const payType = payTypeOf(body.payType || body.pay_type);
+  const rawStart = body.startDate || body.start_date;
+  const active = !(body.active === false || body.active === 0 || body.active === '0' || body.active === 'false');
+  const props = {
+    Name: nTitle(name),
+    Role: nRich(clean(body.role, 80)),
+    'Pay type': nSelect(STAFF_PAY_LABEL[payType]),
+    Rate: nNum(rate),
+    Phone: nPhone(clean(body.phone, 20)),
+    Active: nCheck(active),
+    'Start date': nDate(isDate(rawStart) ? rawStart : ''),
+    Notes: nRich(clean(body.notes, 500))
+  };
+
+  let page = await staffGetWorkerPage(env, String(body.id || ''));
+  if (!page) page = await staffFindWorkerByName(env, name);
+  if (page) {
+    await notionStaff(env, `/pages/${page.id}`, { method: 'PATCH', body: JSON.stringify({ properties: props }) });
+    return { id: page.id };
+  }
+
+  const dbs = await staffDbs(env);
+  const created = await notionStaff(env, '/pages', {
+    method: 'POST',
+    body: JSON.stringify({ parent: { database_id: dbs.workers }, properties: props })
+  });
+  return { id: created.id };
+}
+
+function staffEntryTitle(name, date, type) {
+  return `${name} · ${date} · ${STAFF_TYPE_LABEL[type] || 'Work'}`.slice(0, 200);
+}
+
+async function staffSaveEntry(env, body) {
+  const workerId = String(body.workerId || body.worker_id || '');
+  const workerPage = await staffGetWorkerPage(env, workerId);
+  if (!workerPage) return { error: 'Pick a worker.' };
+  const worker = staffWorkerOut(workerPage);
+  const dbs = await staffDbs(env);
+
+  const date = isDate(body.date) ? body.date : todayIST();
+  const type = entryTypeOf(body.type);
+  const days = Math.max(0, Math.min(31, Number(body.days) || 0));
+  const hours = Math.max(0, Math.min(24, Number(body.hours) || 0));
+  let amount = Math.round(Number(body.amount) || 0);
+  if (amount < 0 || amount > 10000000) return { error: 'Amount must be between ₹0 and ₹1,00,00,000.' };
+
+  // Daily work and a monthly salary can fill themselves from the worker rate.
+  if (!amount && type === 'work') amount = Math.round(days * worker.rate);
+  if (!amount && type === 'salary') amount = Math.round(worker.rate);
+  if (!amount && (type === 'advance' || type === 'payment')) return { error: 'Enter the amount paid.' };
+
+  const props = {
+    Entry: nTitle(staffEntryTitle(worker.name, date, type)),
+    Worker: nRelation([workerId]),
+    Date: nDate(date),
+    Type: nSelect(STAFF_TYPE_LABEL[type]),
+    Days: nNum(days),
+    Hours: nNum(hours),
+    Amount: nNum(amount),
+    Note: nRich(clean(body.note, 500))
+  };
+
+  const id = String(body.id || '');
+  if (id) {
+    try {
+      const page = await notionStaff(env, `/pages/${id}`);
+      if (page && page.parent && notionId(page.parent.database_id) === notionId(dbs.log)) {
+        await notionStaff(env, `/pages/${id}`, { method: 'PATCH', body: JSON.stringify({ properties: props }) });
+        return { id };
+      }
+    } catch { /* fall through and create a new row */ }
+  }
+
+  const created = await notionStaff(env, '/pages', {
+    method: 'POST',
+    body: JSON.stringify({ parent: { database_id: dbs.log }, properties: props })
+  });
+  return { id: created.id };
+}
+
+function staffSummary(workers, monthEntries, allEntries) {
+  const rows = workers.map(w => ({
+    ...w,
+    earned: 0, paid: 0, balance: 0,
+    lifetimeEarned: 0, lifetimePaid: 0, lifetimeBalance: 0,
+    days: 0, leave: 0, extra: 0, entries: 0
+  }));
+  const byId = new Map(rows.map(w => [w.id, w]));
+
+  function add(list, month) {
+    list.forEach(e => {
+      const s = byId.get(e.workerId);
+      if (!s) return;
+      if (month) s.entries++;
+      if (e.type === 'advance' || e.type === 'payment') {
+        s.lifetimePaid += Number(e.amount) || 0;
+        if (month) s.paid += Number(e.amount) || 0;
+      } else {
+        s.lifetimeEarned += Number(e.amount) || 0;
+        if (month) {
+          s.earned += Number(e.amount) || 0;
+          if (e.type === 'work') s.days += Number(e.days) || 0;
+          if (e.type === 'leave') s.leave += Number(e.days) || 0;
+          if (e.type === 'extra') s.extra += Number(e.amount) || 0;
+        }
+      }
+    });
+  }
+
+  add(allEntries, false);
+  add(monthEntries, true);
+  rows.forEach(s => {
+    s.balance = s.earned - s.paid;
+    s.lifetimeBalance = s.lifetimeEarned - s.lifetimePaid;
+  });
+  return rows;
+}
+
+async function ownerStaff(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffMissing(env);
+  if (missing) return missing;
+
+  const url = new URL(request.url);
+  const key = clean(url.searchParams.get('month'), 7) || monthKey(todayIST());
+  if (!/^\d{4}-\d{2}$/.test(key)) return json({ error: 'Pick a month like 2026-12.' }, 400);
+  const first = key + '-01';
+  const last = key + '-' + String(daysInMonth(key)).padStart(2, '0');
+
+  try {
+    const dbs = await staffDbs(env);
+    const [workerPages, entryPages] = await Promise.all([
+      staffQueryAll(env, dbs.workers),
+      staffQueryAll(env, dbs.log)
+    ]);
+    const workers = workerPages.map(staffWorkerOut)
+      .sort((a, b) => (Number(b.active) - Number(a.active)) || a.name.localeCompare(b.name));
+    const allEntries = entryPages.map(staffEntryOut);
+    const monthEntries = allEntries.filter(e => e.date >= first && e.date <= last);
+    const summary = staffSummary(workers, monthEntries, allEntries);
+    const names = new Map(workers.map(w => [w.id, w.name]));
+    const entries = monthEntries
+      .map(e => ({ ...e, worker: names.get(e.workerId) || 'Unknown' }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const totals = summary.reduce((t, w) => {
+      t.workers++;
+      if (w.active) t.active++;
+      t.earned += w.earned;
+      t.paid += w.paid;
+      t.balance += w.balance;
+      t.lifetimeBalance += w.lifetimeBalance;
+      t.days += w.days;
+      t.leave += w.leave;
+      t.extra += w.extra;
+      return t;
+    }, { workers: 0, active: 0, earned: 0, paid: 0, balance: 0, lifetimeBalance: 0, days: 0, leave: 0, extra: 0 });
+
+    return json({ month: key, label: monthLabel(key), first, last, workers: summary, entries, totals });
+  } catch (err) {
+    console.error('owner staff failed', err);
+    return json({ error: staffErrorMessage(err, 'Could not read the staff ledger from Notion.') }, 502);
+  }
+}
+
+async function ownerStaffWorker(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  try {
+    const saved = await staffSaveWorker(env, body);
+    if (saved.error) return json({ error: saved.error }, 400);
+    const page = await staffGetWorkerPage(env, saved.id);
+    if (!page) return json({ error: 'Could not save that worker.' }, 502);
+    return json({ ok: true, worker: staffWorkerOut(page) });
+  } catch (err) {
+    console.error('owner staff worker failed', err);
+    return json({ error: staffErrorMessage(err, 'Could not save that worker in Notion.') }, 502);
+  }
+}
+
+async function ownerStaffEntry(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  try {
+    const saved = await staffSaveEntry(env, body);
+    if (saved.error) return json({ error: saved.error }, 400);
+    const page = await notionStaff(env, `/pages/${saved.id}`);
+    return json({ ok: true, entry: page ? staffEntryOut(page) : null });
+  } catch (err) {
+    console.error('owner staff entry failed', err);
+    return json({ error: staffErrorMessage(err, 'Could not save that entry in Notion.') }, 502);
+  }
+}
+
+async function ownerStaffDelete(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  const kind = clean(body.kind, 20);
+  const id = String(body.id || '');
+  if (!id) return json({ error: 'Missing row id.' }, 400);
+
+  try {
+    if (kind === 'worker') {
+      const dbs = await staffDbs(env);
+      const entries = await staffQueryAll(env, dbs.log, {
+        property: 'Worker',
+        relation: { contains: id }
+      });
+      for (const entry of entries) {
+        await notionStaff(env, `/pages/${entry.id}`, { method: 'PATCH', body: JSON.stringify({ archived: true }) });
+      }
+      await notionStaff(env, `/pages/${id}`, { method: 'PATCH', body: JSON.stringify({ archived: true }) });
+    } else {
+      await notionStaff(env, `/pages/${id}`, { method: 'PATCH', body: JSON.stringify({ archived: true }) });
+    }
+    return json({ ok: true });
+  } catch (err) {
+    console.error('owner staff delete failed', err);
+    return json({ error: staffErrorMessage(err, 'Could not delete that row in Notion.') }, 502);
+  }
+}
+
+async function ownerStaffImport(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const missing = staffMissing(env);
+  if (missing) return missing;
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+  const workers = Array.isArray(body.workers) ? body.workers.slice(0, 500) : [];
+  const entries = Array.isArray(body.entries) ? body.entries.slice(0, 2000) : [];
+  if (!workers.length && !entries.length) return json({ error: 'Nothing to import.' }, 400);
+
+  try {
+    let savedWorkers = 0, savedEntries = 0, skipped = 0;
+
+    for (const w of workers) {
+      const saved = await staffSaveWorker(env, w);
+      if (saved.error) skipped++;
+      else savedWorkers++;
+    }
+
+    const all = await staffQueryAll(env, (await staffDbs(env)).workers);
+    const byName = new Map(all.map(page => [staffWorkerOut(page).name.toLowerCase(), page.id]));
+
+    for (const e of entries) {
+      let workerId = String(e.workerId || '');
+      if (!workerId) {
+        const workerName = clean(e.worker || e.name, 80);
+        if (!workerName) { skipped++; continue; }
+        workerId = byName.get(workerName.toLowerCase()) || '';
+        if (!workerId) {
+          const saved = await staffSaveWorker(env, { name: workerName, payType: e.payType || 'daily', rate: 0 });
+          if (saved.error) { skipped++; continue; }
+          workerId = saved.id;
+          byName.set(workerName.toLowerCase(), workerId);
+          savedWorkers++;
+        }
+      }
+      const saved = await staffSaveEntry(env, { ...e, workerId });
+      if (saved.error) skipped++;
+      else savedEntries++;
+    }
+
+    return json({ ok: true, workers: savedWorkers, entries: savedEntries, skipped });
+  } catch (err) {
+    console.error('owner staff import failed', err);
+    return json({ error: staffErrorMessage(err, 'Could not import into Notion.') }, 502);
+  }
+}
 
 /* --------------------------------------------------------------- owner data */
 

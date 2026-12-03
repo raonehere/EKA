@@ -17,3 +17,15 @@ CHANGE_CUTOFF_HOURS = "48"
 # The UPI ID that receives the advance. Bookings are refused while empty.
 UPI_ID = "eka.82200883@hdfcbank"
 UPI_NAME = "EKA"
+
+# Staff ledger (owner only), stored in Notion under the EKA Staff page.
+# Share that page with the integration, then deploy. The Worker finds the
+# Workers and Staff log databases, and creates them if they are missing.
+NOTION_STAFF_PARENT_PAGE_ID = "16ae9b0205ce8333ae0e818439c56d25"
+
+# Optional: pin the two databases instead of letting the Worker find them.
+# NOTION_STAFF_WORKERS_DB = ""
+# NOTION_STAFF_LOG_DB = ""
+
+# The token is NOTION_TOKEN, or NOTION_STAFF_TOKEN if staff uses its own
+# integration (set it with `wrangler secret put NOTION_STAFF_TOKEN`).

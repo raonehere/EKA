@@ -375,6 +375,109 @@ views:
   selected month, by check-in date. Expenses stay monthly because the expenses
   data is recorded monthly.
 
+### Staff & wages
+
+Open **Staff** from the dashboard, or go to `/owner/staff/`. This is a separate
+ledger for workers, wages, leave and payments. It is owner-only and does not
+touch the bookings database.
+
+The staff ledger lives in Notion, in two databases under the **EKA Staff** page:
+**Workers** and **Staff log**. The Worker reads and writes them with the same
+Notion integration as bookings.
+
+1. Create the **EKA Staff** page (the Worker creates the two databases under it
+   if they are missing).
+2. Open the page as a full page → `•••` → **Connections** → connect the
+   integration.
+3. Put the page ID in `worker/wrangler.toml` (the 32-character code in the page
+   URL):
+
+   ```toml
+   NOTION_STAFF_PARENT_PAGE_ID = "16ae9b0205ce8333ae0e818439c56d25"
+   ```
+
+4. Deploy:
+
+   ```
+   wrangler deploy
+   ```
+
+The Worker looks for databases named **Workers** and **Staff log** under that
+page and creates them on the first staff request if they are missing. To pin
+them instead, set `NOTION_STAFF_WORKERS_DB` and `NOTION_STAFF_LOG_DB` in
+`wrangler.toml`; the parent page is then optional.
+
+The token is the existing `NOTION_TOKEN` secret. If staff uses its own
+integration, set `NOTION_STAFF_TOKEN` instead and share the page with that
+integration.
+
+**Workers database properties**
+
+| Property | Type | Notes |
+|---|---|---|
+| Name | Title | the person’s name |
+| Role | Text | Cook, gardener, manager… |
+| Pay type | Select | Daily wage, Salaried, Monthly wage |
+| Rate | Number | per day for Daily wage, per month otherwise |
+| Phone | Phone | |
+| Active | Checkbox | |
+| Start date | Date | |
+| Notes | Text | |
+
+**Staff log database properties**
+
+| Property | Type | Notes |
+|---|---|---|
+| Entry | Title | a short label such as `Ramesh · 2026-12-01 · Work` |
+| Worker | Relation | points to one row in Workers |
+| Date | Date | |
+| Type | Select | Work, Salary, Extra work, Leave, Advance, Payment |
+| Days | Number | |
+| Hours | Number | |
+| Amount | Number | rupees |
+| Note | Text | |
+
+The Worker fills `Entry` for you. Keep the property names exactly as above;
+renaming a column in Notion breaks the page until the Worker is updated.
+
+**Workers.** Add each person once with a pay type and rate:
+
+| Pay type | Rate means |
+|---|---|
+| Daily wage | rupees per day |
+| Salaried | rupees per month |
+| Monthly wage | rupees per month |
+
+**Entries.** Each row is one event:
+
+| Type | What it records |
+|---|---|
+| Work | days or hours worked. For a daily worker the amount fills from the daily rate |
+| Salary | the monthly salary. For a salaried or monthly worker the amount fills from the monthly rate |
+| Extra work | overtime, an event shift or a bonus |
+| Leave | leave days. Amount stays empty unless it is paid leave |
+| Advance | money paid before the salary is settled |
+| Payment | money paid against the balance |
+
+A worker’s balance is `earned − paid`, where earned is work, salary, extra work
+and any paid leave. The page also shows an all-time balance, so an unpaid amount
+carries into later months.
+
+**Import from Odoo.** Export a CSV from Odoo and use **Import CSV**. The easiest
+format is the same one **Export CSV** produces:
+
+```
+worker,pay_type,role,rate,date,type,days,hours,amount,note
+Ramesh,daily,Cook,800,2026-12-01,work,1,0,800,Morning shift
+Meera,monthly,Manager,18000,2026-12-01,salary,0,0,18000,December salary
+Suresh,daily,Gardener,700,2026-12-02,advance,0,0,500,UPI advance
+```
+
+Column names are flexible: `employee` or `name` works for `worker`, `salary` or
+`wage` for `rate`, and `description` or `remarks` for `note`. A workers-only CSV
+can leave the date and entry columns empty. A row with a date or entry type is
+imported as an entry.
+
 ---
 
 ## 8. WhatsApp
