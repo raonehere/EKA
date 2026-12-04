@@ -163,19 +163,25 @@
     if (!workers.length) {
       el.insightsRows.innerHTML = '<tr><td colspan="4" class="booktable__empty">No workers yet.</td></tr>';
     }
+    var totalPaid = 0;
+    var totalBalance = 0;
     workers.forEach(function (w) {
+      var paid = typeof w.lifetimePaid === 'number' ? w.lifetimePaid : w.paid;
+      var balance = typeof w.lifetimeBalance === 'number' ? w.lifetimeBalance : w.balance;
+      totalPaid += paid;
+      totalBalance += balance;
       var tr = document.createElement('tr');
       tr.innerHTML =
         '<td data-label="Name"><span class="cell__strong">' + esc(w.name) + '</span></td>' +
-        '<td data-label="Paid" class="acc__num">' + rupees(w.paid) + '</td>' +
+        '<td data-label="Paid" class="acc__num">' + rupees(paid) + '</td>' +
         '<td data-label="Leaves" class="acc__num">' + (w.leave || 0) + '</td>' +
-        '<td data-label="Balance payment" class="acc__num' + (w.balance < 0 ? ' is-negative' : '') + '">' + rupees(w.balance) + '</td>';
+        '<td data-label="Balance payment" class="acc__num' + (balance < 0 ? ' is-negative' : '') + '">' + rupees(balance) + '</td>';
       el.insightsRows.appendChild(tr);
     });
-    el.insPaid.textContent = rupees(totals.paid);
+    el.insPaid.textContent = rupees(totalPaid);
     el.insLeave.textContent = String(totals.leave || 0);
-    el.insBalance.textContent = rupees(totals.balance);
-    el.insBalance.className = 'acc__num' + (totals.balance < 0 ? ' is-negative' : '');
+    el.insBalance.textContent = rupees(totalBalance);
+    el.insBalance.className = 'acc__num' + (totalBalance < 0 ? ' is-negative' : '');
   }
 
   function renderWorkers(workers) {
@@ -185,6 +191,20 @@
       return;
     }
     workers.forEach(function (w) {
+      var allEarned = typeof w.lifetimeEarned === 'number' ? w.lifetimeEarned : w.earned;
+      var allPaid = typeof w.lifetimePaid === 'number' ? w.lifetimePaid : w.paid;
+      var allBalance = typeof w.lifetimeBalance === 'number' ? w.lifetimeBalance : w.balance;
+      var earlierPaid = Math.round(allPaid - (w.paid || 0));
+      var bits = [];
+      if (w.earned) bits.push(rupees(w.earned) + ' earned');
+      if (w.paid) bits.push(rupees(w.paid) + ' paid');
+      if (w.entries) bits.push(rupees(w.balance) + ' month balance');
+      if (w.days) bits.push(w.days + ' day' + (w.days === 1 ? '' : 's'));
+      if (w.leave) bits.push(w.leave + ' leave');
+      if (w.extra) bits.push(rupees(w.extra) + ' extra');
+      var monthMeta = bits.length
+        ? 'This month: ' + bits.join(' · ')
+        : (w.entries ? 'Salary or payment only this month' : 'No entries this month');
       var card = document.createElement('article');
       card.className = 'staff-worker' + (w.active ? '' : ' staff-worker--inactive');
       card.innerHTML =
@@ -194,19 +214,13 @@
         '</div>' +
         '<p class="staff-worker__rate">' + rateLabel(w) + '</p>' +
         '<div class="staff-worker__money">' +
-          '<div><span>Earned</span><strong>' + rupees(w.earned) + '</strong></div>' +
-          '<div><span>Paid</span><strong>' + rupees(w.paid) + '</strong></div>' +
-          '<div><span>Balance</span><strong' + (w.balance < 0 ? ' class="is-negative"' : '') + '>' + rupees(w.balance) + '</strong></div>' +
+          '<div><span>Earned</span><strong>' + rupees(allEarned) + '</strong></div>' +
+          '<div><span>Paid</span><strong>' + rupees(allPaid) + '</strong></div>' +
+          '<div><span>Balance</span><strong' + (allBalance < 0 ? ' class="is-negative"' : '') + '>' + rupees(allBalance) + '</strong></div>' +
         '</div>' +
-        '<p class="staff-worker__meta">' + (function () {
-          var bits = [];
-          if (w.days) bits.push(w.days + ' day' + (w.days === 1 ? '' : 's'));
-          if (w.leave) bits.push(w.leave + ' leave');
-          if (w.extra) bits.push(rupees(w.extra) + ' extra');
-          return bits.length ? bits.join(' · ') : (w.entries ? 'Salary or payment only this month' : 'No entries this month');
-        })() + '</p>' +
-        (Math.round(w.lifetimeBalance) !== Math.round(w.balance)
-          ? '<p class="staff-worker__meta">All-time balance: ' + rupees(w.lifetimeBalance) + '</p>' : '') +
+        '<p class="staff-worker__meta">' + monthMeta + '</p>' +
+        (earlierPaid > 0
+          ? '<p class="staff-worker__meta">Earlier payments: ' + rupees(earlierPaid) + '</p>' : '') +
         '<div class="staff-worker__actions">' +
           '<button class="chipbtn" type="button" data-edit-worker="' + w.id + '">Edit</button>' +
           '<button class="chipbtn chipbtn--quiet" type="button" data-delete-worker="' + w.id + '">Delete</button>' +
@@ -227,7 +241,7 @@
 
   function renderEntries(entries) {
     el.entries.innerHTML = '';
-    var shown = state.showAllEntries ? entries : entries.slice(0, 2);
+    var shown = state.showAllEntries ? entries : entries.slice(0, 5);
     shown.forEach(function (e) {
       var when = [];
       if (e.days) when.push(e.days + ' day' + (e.days === 1 ? '' : 's'));
@@ -245,7 +259,7 @@
           '<button class="chipbtn chipbtn--quiet" type="button" data-delete-entry="' + e.id + '">Delete</button></td>';
       el.entries.appendChild(tr);
     });
-    el.entriesMore.hidden = entries.length <= 2;
+    el.entriesMore.hidden = entries.length <= 5;
     el.entriesMore.textContent = state.showAllEntries ? 'Show fewer' : 'Show all ' + entries.length + ' entries';
   }
 
@@ -651,11 +665,11 @@
     data.totals = data.workers.reduce(function (t, w) {
       t.workers++;
       if (w.active) t.active++;
-      t.earned += w.earned; t.paid += w.paid; t.balance += w.balance;
+      t.earned += w.earned; t.paid += w.paid; t.lifetimePaid += w.lifetimePaid; t.balance += w.balance;
       t.lifetimeBalance += w.lifetimeBalance;
       t.days += w.days; t.leave += w.leave; t.extra += w.extra;
       return t;
-    }, { workers: 0, active: 0, earned: 0, paid: 0, balance: 0, lifetimeBalance: 0, days: 0, leave: 0, extra: 0 });
+    }, { workers: 0, active: 0, earned: 0, paid: 0, lifetimePaid: 0, balance: 0, lifetimeBalance: 0, days: 0, leave: 0, extra: 0 });
     return data;
   }
 

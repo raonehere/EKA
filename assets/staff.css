@@ -6,6 +6,9 @@
 .staff-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
 .staff-grid > .panel{margin:0}
 
+/* Staff buttons use Oswald, not the site display font. */
+.staff-page .btn{font-family:var(--f-head);-webkit-text-stroke:0;paint-order:normal}
+
 .staff-form--entry{max-width:1000px}
 #staff-insights .booktable{margin-top:0}
 .staff-insights-table .is-negative,.staff-table .is-negative{color:#8c2f1f}

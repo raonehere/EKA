@@ -459,15 +459,21 @@ renaming a column in Notion breaks the page until the Worker is updated.
 | Advance | money paid before the salary is settled |
 | Payment | money paid against the balance |
 
-A worker’s balance is `earned − paid`, where earned is work, salary, extra work
-and any paid leave. The page also shows an all-time balance, so an unpaid amount
-carries into later months.
+A worker’s balance is **all-time earned minus all-time paid**. Work, salary,
+extra work and paid leave add to earned; advances and payments subtract from it.
+Earlier months carry forward, so money paid last month reduces this month’s
+balance too. For example, a ₹24,000 monthly wage with ₹13,500 paid this month and
+₹2,000 paid earlier leaves ₹8,500, assuming there are no other entries.
 
-The **Entries** list shows the latest two rows for the month; use **Show all**
+Each worker card shows all-time earned, paid and balance, plus that month’s
+figures. **Month insights** shows all-time paid and balance, with leave days for
+the selected month.
+
+The **Entries** list shows the latest five rows for the month; use **Show all**
 to see the rest. Its **Balance** column is the worker’s running balance
-(all-time earned minus all-time paid) after that entry. **Month insights** is a
-simple table with each worker’s paid amount, leave days and month balance, plus
-a total row.
+(all-time earned minus all-time paid) after that entry. Entries appear above the
+worker cards. **Month insights** is a simple table with each worker’s all-time
+paid, leave days for the month and all-time balance, plus a total row.
 
 **Import from Odoo.** Export a CSV from Odoo and use **Import CSV**. The easiest
 format is the same one **Export CSV** produces:

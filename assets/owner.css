@@ -192,7 +192,7 @@ tr.is-paid [data-label="Balance"]{opacity:.55}
   font:400 14px/20px var(--f-body);text-decoration:underline;text-underline-offset:4px;
 }
 
-/* Dashboard buttons are smaller; short labels stay in Oswald. */
+/* Dashboard buttons are smaller; short labels keep Sankofa, long ones (.btn--text) keep Oswald. */
 .owner .btn{
   font-size:22px;line-height:40px;
   letter-spacing:3px;padding:0 18px;white-space:nowrap;
