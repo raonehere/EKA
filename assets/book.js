@@ -82,7 +82,6 @@
     sumNights: $('#sum-nights'),
     sumGuests: $('#sum-guests'),
     sumTents: $('#sum-tents'),
-    sumLunch: $('#sum-lunch'),
     sumTotal: $('#sum-total'),
     sumBalance: $('#sum-balance'),
     advanceDue: $('#advance-due'),
@@ -91,16 +90,11 @@
     confirmNext: $('#confirm-next'),
     adults: $('#adults'),
     children: $('#children'),
-    infants: $('#infants'),
-    lunches: $('#lunches'),
-    idProof: $('#id-proof'),
     capacity: $('#capacity-note'),
     payBtn: $('#pay-btn'),
     payLabel: $('#pay-btn-label'),
     name: $('#name'),
     phone: $('#phone'),
-    email: $('#email'),
-    notes: $('#notes'),
     paying: $('#paying'),
     payingText: $('#paying-text'),
     confirm: $('#confirm'),
@@ -225,7 +219,7 @@
     var first = new Date(y, m, 1);
     var offset = (first.getDay() + 6) % 7;             // Monday-first
     var days = new Date(y, m + 1, 0).getDate();
-    var need = tentsNeeded();
+    var need = isLarge() ? 1 : tentsNeeded();
     var cells = [];
 
     for (var i = 0; i < offset; i++) {
@@ -309,16 +303,12 @@
     return Math.max(0, parseInt(el.adults.value, 10) || 0);
   }
   function under10() { return +el.children.value || 0; }
-  function under5() { return +el.infants.value || 0; }
-  /* Price in rupees for the stay as currently chosen. */
+  /* Price in rupees for the stay as currently chosen. Lunch is no longer offered. */
   function priceFor(nights) {
     var P = cfg.pricing || { perHeadPerNight: 1850, childHalfPerNight: 925, lunchPerHeadPerDay: 250 };
     var stay = nights * (paying() * P.perHeadPerNight + under10() * P.childHalfPerNight);
-    var lunchHeads = paying() + under10();
-    var count = Math.min(parseInt(el.lunches.value, 10) || 0, nights);
-    var lunch = count * lunchHeads * P.lunchPerHeadPerDay;
-    var total = stay + lunch, due = advanceFor(total);
-    return { stay: stay, lunch: lunch, total: total, advance: due, balance: total - due };
+    var total = stay, due = advanceFor(total);
+    return { stay: stay, lunch: 0, total: total, advance: due, balance: total - due };
   }
   /* One paying guest pays ₹1,000, two or more pay ₹2,000. Under-5s are free
      and do not count towards the advance. A regular stay's advance never
@@ -350,11 +340,10 @@
     // a solo guest still gets a whole tent
     return Math.max(1, Math.ceil(paying() / PER_TENT));
   }
-  /* "3 guests, 1 aged 5 to 10, 1 under 5" for summaries and confirmations. */
+  /* "3 guests, 1 aged 5 to 10" for summaries and confirmations. */
   function guestLine() {
     var p = paying(), out = plural(p, 'adult');
     if (under10()) out += ', ' + under10() + ' aged 5 to 10';
-    if (under5()) out += ', ' + under5() + ' under 5';
     return out;
   }
   function rupees(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
@@ -370,7 +359,7 @@
     var n = diffDays(a, b);
     if (n < MIN_NIGHTS) return { ok: false, reason: 'Pick at least ' + MIN_NIGHTS + ' night.' };
     if (n > MAX_NIGHTS) return { ok: false, reason: 'Stays are limited to ' + MAX_NIGHTS + ' nights. Message us for longer.' };
-    var nights = nightsOf(a, b), minFree = 99, need = tentsNeeded();
+    var nights = nightsOf(a, b), minFree = 99, need = isLarge() ? 1 : tentsNeeded();
     for (var i = 0; i < nights.length; i++) {
       var f = freeOn(nights[i]);
       if (f === null) return { ok: false, reason: 'Those dates are outside the booking window.' };
@@ -385,7 +374,7 @@
     var free = freeOn(date);
     if (free === null || date < TODAY) return;
     var isFull = free <= 0;
-    var short = free > 0 && free < tentsNeeded();
+    var short = !isLarge() && free > 0 && free < tentsNeeded();
 
     // Starting a stay on a sold-out night is impossible; but a sold-out night can
     // still be a check-out day, because check-out nights are not occupied.
@@ -430,38 +419,34 @@
 
     el.sumNights.textContent = hasRange ? plural(n, 'night') : '';
     el.sumGuests.textContent = guestLine();
-    el.sumTents.textContent = (hasRange || state.start) && !isLarge() ? plural(tentsNeeded(), 'A-frame tent') : '';
+    el.sumTents.textContent = (hasRange || state.start)
+      ? (isLarge() ? 'On WhatsApp' : plural(tentsNeeded(), 'A-frame tent'))
+      : '';
     el.sumBalance.parentElement.hidden = false;
 
     var chosen = !!state.visitType;
     var regular = state.visitType === 'regular';
-    var count = hasRange ? Math.min(parseInt(el.lunches.value, 10) || 0, n) : 0;
 
     if (!chosen) {
-      el.sumLunch.textContent = '';
       el.sumTotal.textContent = hasRange ? 'Next step' : '';
       el.sumBalance.textContent = hasRange ? 'Next step' : '';
       el.advanceDue.textContent = hasRange ? rupees(advanceDue()) : '–';
     } else if (hasRange && n >= 1 && isLarge()) {
-      el.sumLunch.textContent = '';
       el.sumTotal.textContent = 'On WhatsApp';
       el.sumBalance.textContent = 'On WhatsApp';
       el.advanceDue.textContent = '–';
     } else if (hasRange && n >= 1) {
       var p = priceFor(n);
       if (regular) {
-        el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each · ' + rupees(p.lunch) : 'None';
         el.sumTotal.textContent = rupees(p.total);
         el.sumBalance.textContent = rupees(p.balance);
         el.advanceDue.textContent = rupees(p.advance);
       } else {
-        el.sumLunch.textContent = count ? count + (count === 1 ? ' lunch' : ' lunches') + ' each' : 'None';
         el.sumTotal.textContent = 'On WhatsApp';
         el.sumBalance.textContent = 'On WhatsApp';
         el.advanceDue.textContent = rupees(advanceDue());
       }
     } else {
-      el.sumLunch.textContent = '';
       el.sumTotal.textContent = '';
       el.sumBalance.textContent = '';
       el.advanceDue.textContent = '–';
@@ -507,7 +492,7 @@
       el.capacity.className = 'book__capacity';
       return true;
     }
-    var need = tentsNeeded();
+    var need = isLarge() ? 1 : tentsNeeded();
     var st = rangeStatus(state.start, state.end);
     if (!st.ok) {
       el.capacity.textContent = st.reason;
@@ -526,8 +511,6 @@
   }
 
   /* ---------------- steps ----------------------------------------------- */
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  var ID_MAX = 8 * 1024 * 1024;
   var step = 1;
 
   /* Checks one step, shows its errors and returns the first field that failed (or null). */
@@ -540,21 +523,16 @@
 
     if (n === 1) {
       fail('adults', paying() ? '' : 'At least one adult is needed.');
-      if (!first && !validateStay(true)) first = 'calendar';
     }
 
     if (n === 2) {
-      fail('name', el.name.value.trim().length < 2 ? 'Please tell us your name.' : '');
-      fail('phone', el.phone.value.replace(/\D/g, '').length === 10 ? '' : 'Enter a 10-digit Indian mobile number.');
-      var mail = el.email.value.trim();
-      fail('email', !mail || EMAIL_RE.test(mail) ? '' : 'Enter a valid email address.');
-      fail('visitType', state.visitType ? '' : 'Choose whether this is a regular stay or an event.');
+      if (!validateStay(true)) first = 'calendar';
     }
 
     if (n === 3) {
-      var idFile = el.idProof.files && el.idProof.files[0];
-      fail('idproof', !idFile ? 'Upload a photo or PDF of your ID to continue.'
-        : idFile.size > ID_MAX ? 'That ID file is too large. Please pick one under 8 MB.' : '');
+      fail('name', el.name.value.trim().length < 2 ? 'Please tell us your name.' : '');
+      fail('phone', el.phone.value.replace(/\D/g, '').length === 10 ? '' : 'Enter a 10-digit Indian mobile number.');
+      fail('visitType', state.visitType ? '' : 'Choose whether this is a regular stay or an event.');
     }
 
     return first;
@@ -575,7 +553,7 @@
       document.getElementById('calendar').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    var node = $('#' + (name === 'idproof' ? 'id-proof' : name));
+    var node = $('#' + name);
     if (!node) return;
     node.scrollIntoView({ behavior: 'smooth', block: 'center' });
     try { node.focus({ preventScroll: true }); } catch (e) {}
@@ -585,6 +563,7 @@
     step = n;
     el.form.setAttribute('data-step', String(n));
     updateSummary();
+    if (n === 2) validateStay(false);
     Array.prototype.forEach.call(document.querySelectorAll('.wz-step'), function (s) {
       s.hidden = +s.getAttribute('data-step') !== n;
     });
@@ -617,7 +596,7 @@
       bad = checkStep(s);
       if (bad) badStep = s;
     }
-    if (!bad && !validateStay(true)) { bad = 'calendar'; badStep = 1; }
+    if (!bad && !validateStay(true)) { bad = 'calendar'; badStep = 2; }
 
     el.formError.hidden = true;
     if (bad) {
@@ -634,17 +613,17 @@
       checkIn: state.start,
       checkOut: state.end,
       adults: paying(),
-      childrenUnder10: under10() + under5(),
-      childrenUnder5: under5(),
+      childrenUnder10: under10(),
+      childrenUnder5: 0,
       childrenFiveToTen: under10(),
       visitType: state.visitType,
-      lunches: Math.min(parseInt(el.lunches.value, 10) || 0, diffDays(state.start, state.end) || 0),
+      lunches: 0,
       guests: paying(),
       tents: tentsNeeded(),
       name: el.name.value.trim(),
       phone: '+91' + el.phone.value.replace(/\D/g, ''),
-      email: el.email.value.trim(),
-      notes: el.notes.value.trim()
+      email: '',
+      notes: ''
     };
   }
 
@@ -715,6 +694,7 @@
       reference: ref,
       token: 'demo',
       manageUrl: '',
+      large: isLarge(),
       amount: advanceDue(),
       upi: { id: (cfg.upi && cfg.upi.id) || 'eka.82200883@hdfcbank', name: (cfg.upi && cfg.upi.name) || 'EKA', link: '' }
     };
@@ -840,17 +820,6 @@
     }
   }
 
-  async function uploadIdProof(file) {
-    if (DEMO) return;
-    var fd = new FormData();
-    fd.append('reference', state.order.reference);
-    fd.append('token', state.order.token || '');
-    fd.append('file', file, file.name || 'id-proof');
-    var res = await fetch(API + '/bookings/id', { method: 'POST', body: fd });
-    var body = await res.json().catch(function () { return {}; });
-    if (!res.ok) throw new Error(body.error || 'We could not store your ID proof. Please try again.');
-  }
-
   async function submit() {
     if (state.busy) return;
     if (!validateForm()) return;
@@ -863,6 +832,10 @@
         busy(false);
         state.order = demoOrder();
         state.paid = false;
+        if (state.order.large) {
+          confirmScreen({ reference: state.order.reference, preview: false, large: true, manageUrl: '' });
+          return;
+        }
         showPayPanel();
       }, 800);
       return;
@@ -881,8 +854,6 @@
         state.order = body;
         state.paid = false;
       }
-      busy(true, 'Sending your ID proof…');
-      await uploadIdProof(el.idProof.files[0]);
     } catch (e) {
       fail(e.message || 'Something went wrong. Please try again or message us on WhatsApp.');
       return;
@@ -953,7 +924,7 @@
 
     if (!opts.preview) {
       el.payBtn.disabled = true;
-      el.payLabel.textContent = 'Screenshot sent';
+      el.payLabel.textContent = opts.large ? 'Request sent' : 'Screenshot sent';
     }
   }
 
@@ -1056,8 +1027,6 @@
     updateSummary();
     if (state.start && state.end) validateStay(false);
   });
-  el.infants.addEventListener('change', updateSummary);
-  el.lunches.addEventListener('change', updateSummary);
 
   Array.prototype.forEach.call(el.visitRadios, function (radio) {
     radio.addEventListener('change', function () {
@@ -1087,7 +1056,6 @@
   el.form.addEventListener('input', function (e) {
     var t = e.target;
     if (t.id === 'name') setError('name', '');
-    if (t.id === 'email') setError('email', '');
     if (t.id === 'phone') setError('phone', '');
   });
 

@@ -17,6 +17,11 @@ Guest
 
 Everything below is one-time setup. Budget about half an hour.
 
+The guest sees four short steps: **who's coming**, **dates**, **details**
+(name, WhatsApp number and stay type), then **review and reserve**. The review
+shows the dates, nights, guests, tents, total, balance and the advance due. There
+is no lunch option or ID upload in the page.
+
 ---
 
 ## 1. The Notion database
@@ -81,7 +86,7 @@ and a booking still saves.
 | `Total amount` | Number | the full price for the stay. This is the billing figure the accounts use |
 | `Balance` | Number | always `Total amount` minus `Advance`, never below zero |
 | `Fully paid` | Checkbox | an owner-only note for when the balance has been settled. It is informational and does not change the price, advance or balance |
-| `Lunches` | Number | lunches per person, used when the owner recalculates a booking |
+| `Lunches` | Number | legacy; the booking page no longer offers lunch and sends `0` |
 | `Children under 5` | Number | free children, so the 5-to-10 half rate can be worked out |
 
 `Total amount` and `Balance` are written by the Worker when the booking is made
@@ -92,8 +97,7 @@ then calculates the rest:
 
 ```
 stay  = (adults × price per guest + children 5–10 × half price) × nights
-lunch = lunches per person × (adults + children 5–10) × ₹250
-total = stay + lunch
+total = stay
 balance = max(0, total − advance)
 ```
 
@@ -551,9 +555,10 @@ placeholder UPI ID, and nothing is saved, useful for review.
 ## 10. Test before going live
 
 1. Calendar shows the current month with today outlined, past dates disabled.
-2. Pick a range; the summary shows nights, guests, tents and the advance.
+2. Pick a range, add your details, then continue to Review; the summary shows
+   nights, guests, tents, total, balance and the advance.
 3. Three paying guests → **two tents**. A solo guest → one whole tent.
-4. Submit with an empty name / bad phone / unchecked terms → inline errors.
+4. Submit with an empty name / bad phone / no stay type → inline errors.
 5. Submit properly → the payment panel opens with a QR and your UPI ID.
 6. Scan the QR with your own phone: it should open your UPI app with the advance amount
    and the reference in the note.

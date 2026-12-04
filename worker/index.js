@@ -770,10 +770,6 @@ async function uploadScreenshot(request, env) {
   if (booking.status === 'Cancelled') {
     return json({ error: 'This booking was cancelled, so there is nothing to pay.' }, 409, cors);
   }
-  const C0 = await columns(env);
-  if (!((page.properties || {})[C0.idProof]?.files || []).length) {
-    return json({ error: 'Please upload your ID proof first.' }, 409, cors);
-  }
 
   const ext = isPdf ? 'pdf' : (type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
   const filename = `eka-${reference}.${ext || 'jpg'}`;

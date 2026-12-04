@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=12">
+<link rel="stylesheet" href="../../assets/book.css?v=14">
 </head>
 <body>
 
@@ -39,13 +39,14 @@
   <header class="page__head book__head">
     <p class="eyebrow">Book a stay</p>
     <h1 class="h1">Plan your time at EKA</h1>
-    <p class="page__intro">Choose your nights, add your details and review everything before reserving. We'll confirm the booking on WhatsApp.</p>
+    <p class="page__intro">Tell us who's coming, choose your nights and add your details. We'll confirm the booking on WhatsApp.</p>
   </header>
 
   <div class="book__reassurance" aria-label="Booking information">
-    <p><span aria-hidden="true">01</span> Choose your nights</p>
-    <p><span aria-hidden="true">02</span> Add your details</p>
-    <p><span aria-hidden="true">03</span> Review before reserving</p>
+    <p><span aria-hidden="true">01</span> Who's coming</p>
+    <p><span aria-hidden="true">02</span> Choose your nights</p>
+    <p><span aria-hidden="true">03</span> Add your details</p>
+    <p><span aria-hidden="true">04</span> Review &amp; reserve</p>
   </div>
 
   <section class="inclusions" aria-labelledby="inclusions-title">
@@ -58,7 +59,7 @@
       <li>Guided trekking</li>
       <li>Evening campfire</li>
     </ul>
-    <p class="inclusions__note">Optional lunch is ₹250 per person. Children aged 5 to 10 pay half; under 5 is free.</p>
+    <p class="inclusions__note">Children aged 5 to 10 pay half; under 5 is free.</p>
   </section>
 
   <form class="book__layout" id="booking-form" data-step="1" novalidate>
@@ -66,22 +67,21 @@
     <!-- ============ PROGRESS ============ -->
     <nav class="book__main wz-progress" aria-label="Booking steps">
       <ol class="wz-progress__list">
-        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Choose</span></li>
-        <li class="wz-progress__item" data-step="2"><span class="wz-progress__num">2</span><span class="wz-progress__label">Details</span></li>
-        <li class="wz-progress__item" data-step="3"><span class="wz-progress__num">3</span><span class="wz-progress__label">ID</span></li>
+        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Guests</span></li>
+        <li class="wz-progress__item" data-step="2"><span class="wz-progress__num">2</span><span class="wz-progress__label">Dates</span></li>
+        <li class="wz-progress__item" data-step="3"><span class="wz-progress__num">3</span><span class="wz-progress__label">Details</span></li>
         <li class="wz-progress__item" data-step="4"><span class="wz-progress__num">4</span><span class="wz-progress__label">Review</span></li>
       </ol>
     </nav>
 
-    <!-- ============ 01, GUESTS & DATES ============ -->
-    <section class="book__main wz-step" data-step="1" id="step-dates" aria-labelledby="step-dates-title">
+    <!-- ============ 01, GUESTS ============ -->
+    <section class="book__main wz-step" data-step="1" id="step-guests" aria-labelledby="step-guests-title">
       <div class="step__head">
         <span class="step__num" aria-hidden="true">01</span>
-        <h2 class="h2" id="step-dates-title">Who's coming, and when</h2>
+        <h2 class="h2" id="step-guests-title">Who's coming</h2>
       </div>
 
-      <fieldset class="field-row">
-        <legend class="fieldset-legend">Who's coming</legend>
+      <div class="field-row">
         <div class="field">
           <label for="adults">Adults aged 11 and over</label>
           <input id="adults" name="adults" type="number" inputmode="numeric" min="1" step="1" value="2" required autocomplete="off">
@@ -99,25 +99,23 @@
             <option value="5">5</option>
             <option value="6">6</option>
           </select>
-          <p class="field__hint">Half price.</p>
+          <p class="field__hint">Half price. Children under 5 stay free and share your tent.</p>
         </div>
-        <div class="field">
-          <label for="infants">Children under 5</label>
-          <select id="infants" name="infants">
-            <option value="0" selected>0</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-          </select>
-          <p class="field__hint">Free, and they share your A-frame tent.</p>
-        </div>
-      </fieldset>
+      </div>
 
-      <p class="book__capacity" id="capacity-note" aria-live="polite"></p>
+      <div class="wz-nav">
+        <span></span>
+        <button class="btn wz-next" type="button" data-next>Next: choose dates</button>
+      </div>
+    </section>
 
-      <h3 class="wz-sub">Pick your nights</h3>
+    <!-- ============ 02, DATES ============ -->
+    <section class="book__main wz-step" data-step="2" id="step-dates" aria-labelledby="step-dates-title" hidden>
+      <div class="step__head">
+        <span class="step__num" aria-hidden="true">02</span>
+        <h2 class="h2" id="step-dates-title">Pick your nights</h2>
+      </div>
+
       <div class="cal" id="calendar">
         <div class="cal__bar">
           <button class="cal__nav" type="button" id="cal-prev" aria-label="Previous month">
@@ -147,6 +145,8 @@
         </div>
       </div>
 
+      <p class="book__capacity" id="capacity-note" aria-live="polite"></p>
+
       <p class="book__fallback" id="book-fallback" hidden>
         We couldn't load the live calendar just now.
         <a data-wa-link href="#" target="_blank" rel="noopener">Message us on WhatsApp</a> and we'll check the dates for you.
@@ -157,15 +157,15 @@
       </noscript>
 
       <div class="wz-nav">
-        <span></span>
-        <button class="btn wz-next" type="button" data-next>Next: guests &amp; details</button>
+        <button class="linkbtn wz-back" type="button" data-back>Back</button>
+        <button class="btn wz-next" type="button" data-next>Next: your details</button>
       </div>
     </section>
 
-    <!-- ============ 02, YOUR DETAILS ============ -->
-    <section class="book__main wz-step" data-step="2" id="step-you" aria-labelledby="step-you-title" hidden>
+    <!-- ============ 03, YOUR DETAILS ============ -->
+    <section class="book__main wz-step" data-step="3" id="step-you" aria-labelledby="step-you-title" hidden>
       <div class="step__head">
-        <span class="step__num" aria-hidden="true">02</span>
+        <span class="step__num" aria-hidden="true">03</span>
         <h2 class="h2" id="step-you-title">Your details</h2>
       </div>
 
@@ -175,23 +175,16 @@
         <p class="field__err" data-err-for="name"></p>
       </div>
 
-      <div class="field-row">
-        <div class="field">
-          <label for="phone">WhatsApp number</label>
-          <div class="phone">
-            <span class="phone__cc" aria-hidden="true">+91</span>
-            <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
-                   pattern="[0-9]{10}" maxlength="10" required placeholder="98765 43210"
-                   aria-describedby="phone-help">
-          </div>
-          <p class="field__hint" id="phone-help">10 digits. We'll confirm your stay here.</p>
-          <p class="field__err" data-err-for="phone"></p>
+      <div class="field">
+        <label for="phone">WhatsApp number</label>
+        <div class="phone">
+          <span class="phone__cc" aria-hidden="true">+91</span>
+          <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
+                 pattern="[0-9]{10}" maxlength="10" required placeholder="98765 43210"
+                 aria-describedby="phone-help">
         </div>
-        <div class="field">
-          <label for="email">Email <span class="field__opt">(optional)</span></label>
-          <input id="email" name="email" type="email" autocomplete="email" placeholder="you@email.com">
-          <p class="field__err" data-err-for="email"></p>
-        </div>
+        <p class="field__hint" id="phone-help">10 digits. We'll confirm your stay here.</p>
+        <p class="field__err" data-err-for="phone"></p>
       </div>
 
       <fieldset class="visit-type" id="visit-type-field">
@@ -214,72 +207,19 @@
         <p class="visit-note" id="visit-note" hidden>Pay the advance now to hold your dates. We'll calculate the total for your group and the balance after your advance, then send both on WhatsApp. The advance comes off the final bill.</p>
       </fieldset>
 
-      <div class="field">
-        <label for="lunches">Lunches for each person</label>
-        <select id="lunches" name="lunches">
-          <option value="0" selected>None</option>
-          <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="5">5</option>
-          <option value="6">6</option>
-          <option value="7">7</option>
-          <option value="8">8</option>
-          <option value="9">9</option>
-          <option value="10">10</option>
-        </select>
-        <p class="field__hint">₹250 per person for each lunch, up to one a night. Dinner, breakfast, trekking and campfire are already included.</p>
-      </div>
-
       <div class="wz-nav">
         <button class="linkbtn wz-back" type="button" data-back>Back</button>
-        <button class="btn wz-next" type="button" data-next>Next: ID proof</button>
+        <button class="btn wz-next" type="button" data-next>Next: review your stay</button>
       </div>
     </section>
 
-    <!-- ============ 03, ID PROOF ============ -->
-    <section class="book__main wz-step" data-step="3" id="step-id" aria-labelledby="step-id-title" hidden>
-      <div class="step__head">
-        <span class="step__num" aria-hidden="true">03</span>
-        <h2 class="h2" id="step-id-title">ID proof</h2>
-      </div>
-
-      <p class="wz-lead">Every guest over 18 needs a photo ID. We keep it with your booking and only use it to check in.</p>
-
-      <div class="field">
-        <label for="id-proof">ID proof <span class="field__req">(required)</span></label>
-        <input id="id-proof" name="idProof" type="file" accept="image/*,application/pdf" required>
-        <p class="field__hint">Aadhaar, passport or driving licence. A photo or PDF, under 8 MB.</p>
-        <p class="field__err" data-err-for="idproof"></p>
-      </div>
-
-      <div class="wz-nav">
-        <button class="linkbtn wz-back" type="button" data-back>Back</button>
-        <button class="btn wz-next" type="button" data-next>Next: notes &amp; reserve</button>
-      </div>
-    </section>
-
-    <!-- ============ 04, STAY & FINISH ============ -->
+    <!-- ============ 04, REVIEW & RESERVE ============ -->
     <section class="book__main wz-step" data-step="4" id="step-finish" aria-labelledby="step-finish-title" hidden>
       <div class="step__head">
         <span class="step__num" aria-hidden="true">04</span>
         <h2 class="h2" id="step-finish-title">Review your stay</h2>
       </div>
 
-      <div class="field">
-        <label for="notes">Your notes <span class="field__opt">(optional)</span></label>
-        <textarea id="notes" name="notes" rows="3" placeholder="Dietary needs, a birthday, travelling with kids, questions about reaching us…"></textarea>
-      </div>
-
-      <div class="wz-nav">
-        <button class="linkbtn wz-back" type="button" data-back>Back</button>
-        <p class="wz-hint">Check your stay on the right, then reserve.</p>
-      </div>
-    </section>
-
-    <!-- ============ SIDE, SUMMARY & PAYMENT ============ -->
-    <aside class="book__side" aria-labelledby="summary-title">
       <div class="summary">
         <h2 class="h4" id="summary-title">Your stay</h2>
 
@@ -301,7 +241,6 @@
         </dl>
 
         <dl class="summary__list summary__payment-details">
-          <div><dt>Lunch</dt><dd id="sum-lunch"></dd></div>
           <div><dt>Total</dt><dd id="sum-total"></dd></div>
           <div><dt>Balance</dt><dd id="sum-balance"></dd></div>
         </dl>
@@ -328,10 +267,10 @@
         <p class="summary__help">Questions? <a data-wa-link href="#" target="_blank" rel="noopener">WhatsApp us</a>.</p>
       </div>
 
-      <p class="summary__policy">
-        <strong>Good to know.</strong> Pay the advance by UPI, upload the screenshot and wait for our WhatsApp confirmation. Date changes are free up to 48 hours before check-in.
-      </p>
-    </aside>
+      <div class="wz-nav">
+        <button class="linkbtn wz-back" type="button" data-back>Back</button>
+      </div>
+    </section>
 
     <p class="book__error" id="form-error" role="alert" hidden></p>
   </form>
@@ -371,7 +310,7 @@
       <div class="faq__col">
         <details>
           <summary>What's included in the stay?</summary>
-          <p>An A-frame tent with bedding, access to the shared washrooms, the garden and terrace, guided trekking, and the campfire in the evening. Home-style dinner and breakfast are included. Tell us in the notes if you'd like lunch.</p>
+          <p>An A-frame tent with bedding, access to the shared washrooms, the garden and terrace, guided trekking, and the campfire in the evening. Home-style dinner and breakfast are included.</p>
         </details>
         <details>
           <summary>When will my booking be confirmed?</summary>
@@ -520,7 +459,7 @@
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=7"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=12" defer></script>
+<script src="../../assets/book.js?v=17" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
