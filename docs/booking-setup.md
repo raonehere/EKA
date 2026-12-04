@@ -455,6 +455,11 @@ renaming a column in Notion breaks the page until the Worker is updated.
 | Leave | leave days. Amount stays empty |
 | Payment | money paid to the worker. Enter the amount |
 
+The **Amount** box starts empty. Type the amount you want recorded, or leave it
+empty and the Worker fills it from the rate: days × daily rate for a daily
+worker, or the monthly wage for a monthly worker. A typed amount is saved exactly
+as entered.
+
 For a monthly worker, the monthly wage is also added automatically when no
 Worked or Salary row exists for that month, so a missed entry does not hide the
 wage. Adding a Worked row with the monthly amount replaces the automatic one, so
