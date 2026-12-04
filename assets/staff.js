@@ -16,27 +16,26 @@
     exportBtn: $('#staff-export'), importInput: $('#staff-import'), signout: $('#staff-signout'),
     range: $('#staff-range'), demo: $('#staff-demo'), loading: $('#staff-loading'),
     error: $('#staff-error'),
-    kWorkers: $('#k-workers'), kWorkersNote: $('#k-workers-note'),
-    kDays: $('#k-days'), kLeave: $('#k-leave'),
-    kEarned: $('#k-earned'), kPaid: $('#k-paid'),
-    kBalance: $('#k-balance'), kBalanceNote: $('#k-balance-note'),
+    insightsRows: $('#staff-insights-rows'),
+    insPaid: $('#ins-paid'), insLeave: $('#ins-leave'), insBalance: $('#ins-balance'),
     workers: $('#staff-workers'), addWorker: $('#staff-add-worker'),
     entryTitle: $('#entry-title'), entryForm: $('#staff-entry-form'),
     entryId: $('#entry-id'), entryWorker: $('#entry-worker'), entryDate: $('#entry-date'),
     entryType: $('#entry-type'), entryDays: $('#entry-days'), entryHours: $('#entry-hours'),
-    entryAmount: $('#entry-amount'), entryNote: $('#entry-note'),
+    entryAmount: $('#entry-amount'),
     entrySave: $('#entry-save'), entryCancel: $('#entry-cancel'), entryHint: $('#entry-hint'),
     workerPanel: $('#worker-panel'), workerTitle: $('#worker-title'), workerForm: $('#worker-form'),
     workerId: $('#worker-id'), workerName: $('#worker-name'), workerRole: $('#worker-role'),
     workerPayType: $('#worker-pay-type'), workerRate: $('#worker-rate'), workerPhone: $('#worker-phone'),
-    workerStart: $('#worker-start'), workerActive: $('#worker-active'), workerNotes: $('#worker-notes'),
+    workerStart: $('#worker-start'), workerActive: $('#worker-active'),
     workerSave: $('#worker-save'), workerCancel: $('#worker-cancel'), workerHint: $('#worker-hint'),
-    entries: $('#staff-entries'), entriesNote: $('#entries-note'), entriesEmpty: $('#entries-empty'),
+    entries: $('#staff-entries'), entriesMore: $('#entries-more'),
+    entriesNote: $('#entries-note'), entriesEmpty: $('#entries-empty'),
     pageLoading: $('#loading')
   };
   if (!el.dash) return;
 
-  var state = { key: '', month: '', data: null, busy: false };
+  var state = { key: '', month: '', data: null, busy: false, showAllEntries: false };
 
   /* ---------------- helpers ---------------------------------------------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -149,17 +148,7 @@
     el.range.textContent = 'Showing ' + monthTitle(state.month) + ' · ' + data.workers.length + (data.workers.length === 1 ? ' worker' : ' workers');
 
     var t = data.totals || {};
-    el.kWorkers.textContent = String(t.workers || 0);
-    el.kWorkersNote.textContent = (t.active || 0) + ' active';
-    el.kDays.textContent = String(t.days || 0);
-    el.kLeave.textContent = String(t.leave || 0);
-    el.kEarned.textContent = rupees(t.earned);
-    el.kPaid.textContent = rupees(t.paid);
-    el.kBalance.textContent = rupees(t.balance);
-    el.kBalanceNote.textContent = Math.round(t.lifetimeBalance || 0) !== Math.round(t.balance || 0)
-      ? 'this month · ' + rupees(t.lifetimeBalance) + ' all-time'
-      : 'this month';
-
+    renderInsights(data.workers, t);
     renderWorkers(data.workers);
     fillWorkerSelect(data.workers);
     renderEntries(data.entries);
@@ -167,6 +156,26 @@
       ? data.entries.length + (data.entries.length === 1 ? ' entry' : ' entries') + ' in ' + monthTitle(state.month)
       : '';
     el.entriesEmpty.hidden = data.entries.length > 0;
+  }
+
+  function renderInsights(workers, totals) {
+    el.insightsRows.innerHTML = '';
+    if (!workers.length) {
+      el.insightsRows.innerHTML = '<tr><td colspan="4" class="booktable__empty">No workers yet.</td></tr>';
+    }
+    workers.forEach(function (w) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td data-label="Name"><span class="cell__strong">' + esc(w.name) + '</span></td>' +
+        '<td data-label="Paid" class="acc__num">' + rupees(w.paid) + '</td>' +
+        '<td data-label="Leaves" class="acc__num">' + (w.leave || 0) + '</td>' +
+        '<td data-label="Balance payment" class="acc__num' + (w.balance < 0 ? ' is-negative' : '') + '">' + rupees(w.balance) + '</td>';
+      el.insightsRows.appendChild(tr);
+    });
+    el.insPaid.textContent = rupees(totals.paid);
+    el.insLeave.textContent = String(totals.leave || 0);
+    el.insBalance.textContent = rupees(totals.balance);
+    el.insBalance.className = 'acc__num' + (totals.balance < 0 ? ' is-negative' : '');
   }
 
   function renderWorkers(workers) {
@@ -194,7 +203,7 @@
           if (w.days) bits.push(w.days + ' day' + (w.days === 1 ? '' : 's'));
           if (w.leave) bits.push(w.leave + ' leave');
           if (w.extra) bits.push(rupees(w.extra) + ' extra');
-          return bits.length ? bits.join(' · ') : 'No work logged this month';
+          return bits.length ? bits.join(' · ') : (w.entries ? 'Salary or payment only this month' : 'No entries this month');
         })() + '</p>' +
         (Math.round(w.lifetimeBalance) !== Math.round(w.balance)
           ? '<p class="staff-worker__meta">All-time balance: ' + rupees(w.lifetimeBalance) + '</p>' : '') +
@@ -218,7 +227,8 @@
 
   function renderEntries(entries) {
     el.entries.innerHTML = '';
-    entries.forEach(function (e) {
+    var shown = state.showAllEntries ? entries : entries.slice(0, 2);
+    shown.forEach(function (e) {
       var when = [];
       if (e.days) when.push(e.days + ' day' + (e.days === 1 ? '' : 's'));
       if (e.hours) when.push(e.hours + ' h');
@@ -230,11 +240,13 @@
         '<td data-label="Type"><span class="chip chip--staff-' + esc(e.type) + '">' + typeLabel(e.type) + '</span></td>' +
         '<td data-label="Days / hours">' + whenText + '</td>' +
         '<td data-label="Amount" class="acc__num">' + rupees(e.amount) + '</td>' +
-        '<td data-label="Note">' + esc(e.note || '—') + '</td>' +
+        '<td data-label="Balance" class="acc__num' + (e.balance < 0 ? ' is-negative' : '') + '">' + rupees(e.balance) + '</td>' +
         '<td class="cell__actions"><button class="chipbtn" type="button" data-edit-entry="' + e.id + '">Edit</button>' +
           '<button class="chipbtn chipbtn--quiet" type="button" data-delete-entry="' + e.id + '">Delete</button></td>';
       el.entries.appendChild(tr);
     });
+    el.entriesMore.hidden = entries.length <= 2;
+    el.entriesMore.textContent = state.showAllEntries ? 'Show fewer' : 'Show all ' + entries.length + ' entries';
   }
 
   /* ---------------- entry form -------------------------------------------- */
@@ -268,7 +280,6 @@
     el.entryDays.value = '1';
     el.entryHours.value = '0';
     el.entryAmount.value = '';
-    el.entryNote.value = '';
     el.entryTitle.textContent = 'Add entry';
     el.entrySave.textContent = 'Save entry';
     el.entryCancel.hidden = true;
@@ -285,7 +296,6 @@
     el.entryDays.value = e.days || 0;
     el.entryHours.value = e.hours || 0;
     el.entryAmount.value = e.amount || '';
-    el.entryNote.value = e.note || '';
     el.entryTitle.textContent = 'Edit entry';
     el.entrySave.textContent = 'Update entry';
     el.entryCancel.hidden = false;
@@ -302,8 +312,7 @@
       type: el.entryType.value,
       days: num(el.entryDays.value),
       hours: num(el.entryHours.value),
-      amount: el.entryAmount.value === '' ? 0 : Math.round(num(el.entryAmount.value)),
-      note: el.entryNote.value.trim()
+      amount: el.entryAmount.value === '' ? 0 : Math.round(num(el.entryAmount.value))
     };
     if (!payload.workerId) { window.alert('Choose a worker first.'); return; }
     if (payload.type === 'work' && !payload.days) { window.alert('Enter the number of days worked.'); return; }
@@ -336,7 +345,6 @@
     el.workerPhone.value = w ? w.phone : '';
     el.workerStart.value = w ? w.startDate : '';
     el.workerActive.checked = w ? !!w.active : true;
-    el.workerNotes.value = w ? w.notes : '';
     el.workerTitle.textContent = w ? 'Edit worker' : 'Add worker';
     el.workerCancel.hidden = false;
     el.workerHint.textContent = w ? 'Editing ' + w.name + '.' : 'Daily wage workers use a daily rate; salaried and monthly workers use a monthly rate.';
@@ -353,7 +361,6 @@
     el.workerPhone.value = '';
     el.workerStart.value = '';
     el.workerActive.checked = true;
-    el.workerNotes.value = '';
     el.workerTitle.textContent = 'Add worker';
     el.workerCancel.hidden = true;
     el.workerHint.textContent = '';
@@ -369,8 +376,7 @@
       rate: Math.round(num(el.workerRate.value)),
       phone: el.workerPhone.value.trim(),
       active: el.workerActive.checked,
-      startDate: el.workerStart.value,
-      notes: el.workerNotes.value.trim()
+      startDate: el.workerStart.value
     };
     if (!payload.name) { window.alert('Enter the worker name.'); return; }
 
@@ -624,11 +630,23 @@
         if (e.type === 'extra') w.extra += e.amount;
       }
     });
+    var running = {};
+    data.entries.slice().sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id));
+    }).forEach(function (e) {
+      if (!byId[e.workerId]) return;
+      var paid = e.type === 'advance' || e.type === 'payment';
+      running[e.workerId] = (running[e.workerId] || 0) + (paid ? -e.amount : e.amount);
+      e.balance = running[e.workerId];
+    });
     data.workers.forEach(function (w) {
       w.balance = w.earned - w.paid;
       w.lifetimeEarned = w.earned;
       w.lifetimePaid = w.paid;
       w.lifetimeBalance = w.balance;
+    });
+    data.entries.sort(function (a, b) {
+      return String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id));
     });
     data.totals = data.workers.reduce(function (t, w) {
       t.workers++;
@@ -688,6 +706,11 @@
   }
 
   function applyDemoEntry(payload) {
+    var worker = findWorker(payload.workerId);
+    if (worker && !payload.amount) {
+      if (payload.type === 'work') payload.amount = Math.round(payload.days * worker.rate);
+      if (payload.type === 'salary') payload.amount = Math.round(worker.rate);
+    }
     if (payload.id) {
       var e = findEntry(payload.id);
       if (e) Object.keys(payload).forEach(function (k) { if (k !== 'id') e[k] = payload[k]; });
@@ -766,6 +789,10 @@
   el.workerForm.addEventListener('submit', saveWorker);
   el.entryForm.addEventListener('submit', saveEntry);
   el.entryCancel.addEventListener('click', resetEntryForm);
+  el.entriesMore.addEventListener('click', function () {
+    state.showAllEntries = !state.showAllEntries;
+    renderEntries(state.data ? state.data.entries : []);
+  });
 
   el.entryWorker.addEventListener('change', suggestAmount);
   el.entryType.addEventListener('change', suggestAmount);
