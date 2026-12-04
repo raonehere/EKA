@@ -12,7 +12,8 @@
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
-<link rel="stylesheet" href="../../assets/staff.css?v=2">
+<link rel="stylesheet" href="../../assets/accounts.css?v=6">
+<link rel="stylesheet" href="../../assets/staff.css?v=4">
 </head>
 <body>
 
@@ -26,7 +27,7 @@
   </nav>
 </header>
 
-<main id="main" class="page owner">
+<main id="main" class="page owner staff-page">
 
   <!-- ---------- key gate ---------- -->
   <section class="gate" id="gate" hidden>
@@ -97,7 +98,7 @@
             </select>
           </label>
         </div>
-        <div class="staff-form__row staff-form__row--four">
+        <div class="staff-form__row staff-form__row--three">
           <label class="field">
             <span class="field__label">Days</span>
             <input type="number" id="entry-days" min="0" max="31" step="0.5" value="1">
@@ -109,10 +110,6 @@
           <label class="field">
             <span class="field__label">Amount (₹)</span>
             <input type="number" id="entry-amount" min="0" max="10000000" step="1" placeholder="auto">
-          </label>
-          <label class="field">
-            <span class="field__label">Note</span>
-            <input type="text" id="entry-note" maxlength="500" placeholder="Evening shift, paid by UPI…">
           </label>
         </div>
         <div class="staff-form__actions">
@@ -175,10 +172,6 @@
             <input type="checkbox" id="worker-active" checked>
           </label>
         </div>
-        <label class="field">
-          <span class="field__label">Notes</span>
-          <input type="text" id="worker-notes" maxlength="500">
-        </label>
         <div class="staff-form__actions">
           <button class="btn" type="submit" id="worker-save">Save worker</button>
           <button class="linkbtn" type="button" id="worker-cancel" hidden>Cancel</button>
@@ -201,13 +194,14 @@
               <th scope="col">Type</th>
               <th scope="col">Days / hours</th>
               <th scope="col" class="acc__num">Amount</th>
-              <th scope="col">Note</th>
+              <th scope="col" class="acc__num">Balance</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody id="staff-entries"></tbody>
         </table>
       </div>
+      <button class="linkbtn staff-more" type="button" id="entries-more" hidden>Show all entries</button>
       <p class="panel__note" id="entries-empty" hidden>No entries for this month yet.</p>
     </section>
 
@@ -216,13 +210,26 @@
         <h2 class="h3">Month insights</h2>
         <p class="panel__note">Totals for the selected month.</p>
       </div>
-      <div class="acc__kpis">
-        <div class="kpi"><p class="kpi__label">Workers</p><p class="kpi__value" id="k-workers">0</p><p class="kpi__note" id="k-workers-note"></p></div>
-        <div class="kpi"><p class="kpi__label">Days worked</p><p class="kpi__value" id="k-days">0</p><p class="kpi__note">daily wage entries</p></div>
-        <div class="kpi"><p class="kpi__label">Leave days</p><p class="kpi__value" id="k-leave">0</p><p class="kpi__note">this month</p></div>
-        <div class="kpi kpi--money"><p class="kpi__label">Earned</p><p class="kpi__value" id="k-earned">₹0</p><p class="kpi__note">work + salary + extra</p></div>
-        <div class="kpi kpi--money"><p class="kpi__label">Paid</p><p class="kpi__value" id="k-paid">₹0</p><p class="kpi__note">advances + payments</p></div>
-        <div class="kpi kpi--money"><p class="kpi__label">Balance</p><p class="kpi__value" id="k-balance">₹0</p><p class="kpi__note" id="k-balance-note">this month</p></div>
+      <div class="tablewrap">
+        <table class="booktable staff-insights-table">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col" class="acc__num">Paid</th>
+              <th scope="col" class="acc__num">Leaves</th>
+              <th scope="col" class="acc__num">Balance payment</th>
+            </tr>
+          </thead>
+          <tbody id="staff-insights-rows"></tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td class="acc__num" id="ins-paid">₹0</td>
+              <td class="acc__num" id="ins-leave">0</td>
+              <td class="acc__num" id="ins-balance">₹0</td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </section>
 
@@ -240,6 +247,6 @@
 </footer>
 
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/staff.js?v=2" defer></script>
+<script src="../../assets/staff.js?v=3" defer></script>
 </body>
 </html>

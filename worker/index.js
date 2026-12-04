@@ -1464,10 +1464,24 @@ async function ownerStaff(request, env) {
       .sort((a, b) => (Number(b.active) - Number(a.active)) || a.name.localeCompare(b.name));
     const allEntries = entryPages.map(staffEntryOut);
     const monthEntries = allEntries.filter(e => e.date >= first && e.date <= last);
+
+    // Running balance per worker, so every entry can show what was still owed after it.
+    const running = new Map();
+    const balanceByEntry = new Map();
+    allEntries
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id)))
+      .forEach(e => {
+        const paid = e.type === 'advance' || e.type === 'payment';
+        const next = (running.get(e.workerId) || 0) + (paid ? -Number(e.amount || 0) : Number(e.amount || 0));
+        running.set(e.workerId, next);
+        balanceByEntry.set(e.id, next);
+      });
+
     const summary = staffSummary(workers, monthEntries, allEntries);
     const names = new Map(workers.map(w => [w.id, w.name]));
     const entries = monthEntries
-      .map(e => ({ ...e, worker: names.get(e.workerId) || 'Unknown' }))
+      .map(e => ({ ...e, worker: names.get(e.workerId) || 'Unknown', balance: balanceByEntry.get(e.id) || 0 }))
       .sort((a, b) => b.date.localeCompare(a.date));
 
     const totals = summary.reduce((t, w) => {

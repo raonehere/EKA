@@ -422,7 +422,7 @@ integration.
 | Phone | Phone | |
 | Active | Checkbox | |
 | Start date | Date | |
-| Notes | Text | |
+| Notes | Text | optional; kept for imported data, not shown in the page |
 
 **Staff log database properties**
 
@@ -435,7 +435,7 @@ integration.
 | Days | Number | |
 | Hours | Number | |
 | Amount | Number | rupees |
-| Note | Text | |
+| Note | Text | optional; kept for imported data, not shown in the page |
 
 The Worker fills `Entry` for you. Keep the property names exactly as above;
 renaming a column in Notion breaks the page until the Worker is updated.
@@ -462,6 +462,12 @@ renaming a column in Notion breaks the page until the Worker is updated.
 A worker’s balance is `earned − paid`, where earned is work, salary, extra work
 and any paid leave. The page also shows an all-time balance, so an unpaid amount
 carries into later months.
+
+The **Entries** list shows the latest two rows for the month; use **Show all**
+to see the rest. Its **Balance** column is the worker’s running balance
+(all-time earned minus all-time paid) after that entry. **Month insights** is a
+simple table with each worker’s paid amount, leave days and month balance, plus
+a total row.
 
 **Import from Odoo.** Export a CSV from Odoo and use **Import CSV**. The easiest
 format is the same one **Export CSV** produces:
