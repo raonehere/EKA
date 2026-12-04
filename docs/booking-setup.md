@@ -474,11 +474,11 @@ Each worker card shows all-time earned, paid and balance, plus that month’s
 figures. **Month insights** shows all-time paid and balance, with leave days for
 the selected month.
 
-The **Entries** list shows the latest five rows for the month; use **Show all**
-to see the rest. Its **Balance** column is the worker’s running balance
-(all-time earned minus all-time paid) after that entry. Entries appear above the
-worker cards. **Month insights** is a simple table with each worker’s all-time
-paid, leave days for the month and all-time balance, plus a total row.
+The **Workers** cards come first, then the **Entries** list shows the latest
+five rows for the month; use **Show all** to see the rest. The Entries **Balance**
+column is the worker’s running balance (all-time earned minus all-time paid)
+after that entry. **Month insights** is a simple table with each worker’s
+all-time paid, leave days for the month and all-time balance, plus a total row.
 
 **Import from Odoo.** Export a CSV from Odoo and use **Import CSV**. The easiest
 format is the same one **Export CSV** produces:

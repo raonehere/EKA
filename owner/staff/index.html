@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
 <link rel="stylesheet" href="../../assets/accounts.css?v=6">
-<link rel="stylesheet" href="../../assets/staff.css?v=7">
+<link rel="stylesheet" href="../../assets/staff.css?v=8">
 </head>
 <body>
 
@@ -119,31 +119,6 @@
 
     <section class="panel">
       <div class="panel__head">
-        <h2 class="h3">Entries</h2>
-        <p class="panel__note" id="entries-note"></p>
-      </div>
-      <div class="tablewrap">
-        <table class="booktable staff-table">
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Worker</th>
-              <th scope="col">Type</th>
-              <th scope="col">Days</th>
-              <th scope="col" class="acc__num">Amount</th>
-              <th scope="col" class="acc__num">Balance</th>
-              <th scope="col"><span class="visually-hidden">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody id="staff-entries"></tbody>
-        </table>
-      </div>
-      <button class="linkbtn staff-more" type="button" id="entries-more" hidden>Show all entries</button>
-      <p class="panel__note" id="entries-empty" hidden>No entries for this month yet.</p>
-    </section>
-
-    <section class="panel">
-      <div class="panel__head">
         <h2 class="h3">Workers</h2>
         <button class="btn btn--small btn--text" type="button" id="staff-add-worker">Add worker</button>
       </div>
@@ -200,6 +175,31 @@
         </div>
         <p class="panel__note" id="worker-hint"></p>
       </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h2 class="h3">Entries</h2>
+        <p class="panel__note" id="entries-note"></p>
+      </div>
+      <div class="tablewrap">
+        <table class="booktable staff-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Worker</th>
+              <th scope="col">Type</th>
+              <th scope="col">Days</th>
+              <th scope="col" class="acc__num">Amount</th>
+              <th scope="col" class="acc__num">Balance</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="staff-entries"></tbody>
+        </table>
+      </div>
+      <button class="linkbtn staff-more" type="button" id="entries-more" hidden>Show all entries</button>
+      <p class="panel__note" id="entries-empty" hidden>No entries for this month yet.</p>
     </section>
 
     <section class="panel" id="staff-insights">
