@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
 <link rel="stylesheet" href="../../assets/accounts.css?v=6">
-<link rel="stylesheet" href="../../assets/staff.css?v=4">
+<link rel="stylesheet" href="../../assets/staff.css?v=5">
 </head>
 <body>
 
@@ -122,9 +122,35 @@
 
     <section class="panel">
       <div class="panel__head">
+        <h2 class="h3">Entries</h2>
+        <p class="panel__note" id="entries-note"></p>
+      </div>
+      <div class="tablewrap">
+        <table class="booktable staff-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Worker</th>
+              <th scope="col">Type</th>
+              <th scope="col">Days / hours</th>
+              <th scope="col" class="acc__num">Amount</th>
+              <th scope="col" class="acc__num">Balance</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="staff-entries"></tbody>
+        </table>
+      </div>
+      <button class="linkbtn staff-more" type="button" id="entries-more" hidden>Show all entries</button>
+      <p class="panel__note" id="entries-empty" hidden>No entries for this month yet.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
         <h2 class="h3">Workers</h2>
         <button class="btn btn--small btn--text" type="button" id="staff-add-worker">Add worker</button>
       </div>
+      <p class="panel__note">Earned, paid and balance are all-time totals. Each card also shows this month.</p>
       <div class="staff-workers" id="staff-workers"></div>
     </section>
 
@@ -180,35 +206,10 @@
       </form>
     </section>
 
-    <section class="panel">
-      <div class="panel__head">
-        <h2 class="h3">Entries</h2>
-        <p class="panel__note" id="entries-note"></p>
-      </div>
-      <div class="tablewrap">
-        <table class="booktable staff-table">
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Worker</th>
-              <th scope="col">Type</th>
-              <th scope="col">Days / hours</th>
-              <th scope="col" class="acc__num">Amount</th>
-              <th scope="col" class="acc__num">Balance</th>
-              <th scope="col"><span class="visually-hidden">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody id="staff-entries"></tbody>
-        </table>
-      </div>
-      <button class="linkbtn staff-more" type="button" id="entries-more" hidden>Show all entries</button>
-      <p class="panel__note" id="entries-empty" hidden>No entries for this month yet.</p>
-    </section>
-
     <section class="panel" id="staff-insights">
       <div class="panel__head">
         <h2 class="h3">Month insights</h2>
-        <p class="panel__note">Totals for the selected month.</p>
+        <p class="panel__note">Paid and balance are all-time; leaves are for the selected month.</p>
       </div>
       <div class="tablewrap">
         <table class="booktable staff-insights-table">
@@ -247,6 +248,6 @@
 </footer>
 
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/staff.js?v=3" defer></script>
+<script src="../../assets/staff.js?v=4" defer></script>
 </body>
 </html>

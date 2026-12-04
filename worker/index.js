@@ -1420,16 +1420,15 @@ function staffSummary(workers, monthEntries, allEntries) {
       if (!s) return;
       if (month) s.entries++;
       if (e.type === 'advance' || e.type === 'payment') {
-        s.lifetimePaid += Number(e.amount) || 0;
         if (month) s.paid += Number(e.amount) || 0;
+        else s.lifetimePaid += Number(e.amount) || 0;
+      } else if (month) {
+        s.earned += Number(e.amount) || 0;
+        if (e.type === 'work') s.days += Number(e.days) || 0;
+        if (e.type === 'leave') s.leave += Number(e.days) || 0;
+        if (e.type === 'extra') s.extra += Number(e.amount) || 0;
       } else {
         s.lifetimeEarned += Number(e.amount) || 0;
-        if (month) {
-          s.earned += Number(e.amount) || 0;
-          if (e.type === 'work') s.days += Number(e.days) || 0;
-          if (e.type === 'leave') s.leave += Number(e.days) || 0;
-          if (e.type === 'extra') s.extra += Number(e.amount) || 0;
-        }
       }
     });
   }
@@ -1489,13 +1488,14 @@ async function ownerStaff(request, env) {
       if (w.active) t.active++;
       t.earned += w.earned;
       t.paid += w.paid;
+      t.lifetimePaid += w.lifetimePaid;
       t.balance += w.balance;
       t.lifetimeBalance += w.lifetimeBalance;
       t.days += w.days;
       t.leave += w.leave;
       t.extra += w.extra;
       return t;
-    }, { workers: 0, active: 0, earned: 0, paid: 0, balance: 0, lifetimeBalance: 0, days: 0, leave: 0, extra: 0 });
+    }, { workers: 0, active: 0, earned: 0, paid: 0, lifetimePaid: 0, balance: 0, lifetimeBalance: 0, days: 0, leave: 0, extra: 0 });
 
     return json({ month: key, label: monthLabel(key), first, last, workers: summary, entries, totals });
   } catch (err) {
