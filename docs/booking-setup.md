@@ -428,9 +428,9 @@ integration.
 
 | Property | Type | Notes |
 |---|---|---|
-| Entry | Title | a short label such as `Ramesh · 2026-12-01 · Work` |
+| Entry | Title | a short label such as `Ramesh · 2026-12-01 → 2026-12-02 · Work` |
 | Worker | Relation | points to one row in Workers |
-| Date | Date | |
+| Date | Date | a single day, or a from–to range for Work and Leave |
 | Type | Select | Work, Salary, Extra work, Leave, Advance, Payment |
 | Days | Number | |
 | Hours | Number | |
@@ -452,18 +452,29 @@ renaming a column in Notion breaks the page until the Worker is updated.
 
 | Type | What it records |
 |---|---|
-| Work | days or hours worked. For a daily worker the amount fills from the daily rate |
-| Salary | the monthly salary. For a salaried or monthly worker the amount fills from the monthly rate |
+| Work | days or hours worked. Pick **From** and **To** to record several days at once; the days and amount fill automatically. Leave **To** empty for a single day. For a daily worker the amount fills from the daily rate |
+| Salary | the monthly salary. For a salaried or monthly worker the amount fills from the monthly rate. This is optional: the monthly wage is counted automatically |
 | Extra work | overtime, an event shift or a bonus |
 | Leave | leave days. Amount stays empty unless it is paid leave |
 | Advance | money paid before the salary is settled |
 | Payment | money paid against the balance |
+
+For salaried and monthly workers, the monthly wage is added automatically for
+every month from the **Start date** (or the first entry) through the current
+month. A real **Salary** row for that month replaces the automatic one, so the
+wage is never counted twice. Unpaid months stay in the balance until a Payment
+or Advance is recorded.
 
 A worker’s balance is **all-time earned minus all-time paid**. Work, salary,
 extra work and paid leave add to earned; advances and payments subtract from it.
 Earlier months carry forward, so money paid last month reduces this month’s
 balance too. For example, a ₹24,000 monthly wage with ₹13,500 paid this month and
 ₹2,000 paid earlier leaves ₹8,500, assuming there are no other entries.
+
+To record two days that have not been paid yet, choose the worker, set **From**
+and **To** to those two dates, keep **Work**, and save. The card shows the amount
+as earned, with the full amount still in the balance. Add a **Payment** when the
+money is actually paid.
 
 Each worker card shows all-time earned, paid and balance, plus that month’s
 figures. **Month insights** shows all-time paid and balance, with leave days for
@@ -479,14 +490,16 @@ paid, leave days for the month and all-time balance, plus a total row.
 format is the same one **Export CSV** produces:
 
 ```
-worker,pay_type,role,rate,date,type,days,hours,amount,note
-Ramesh,daily,Cook,800,2026-12-01,work,1,0,800,Morning shift
-Meera,monthly,Manager,18000,2026-12-01,salary,0,0,18000,December salary
-Suresh,daily,Gardener,700,2026-12-02,advance,0,0,500,UPI advance
+worker,pay_type,role,rate,date,end_date,type,days,hours,amount,note
+Ramesh,daily,Cook,800,2026-12-01,,work,1,0,800,Morning shift
+Suresh,daily,Gardener,700,2026-12-01,2026-12-02,work,2,0,1400,Two days not paid yet
+Meera,monthly,Manager,18000,2026-12-01,,salary,0,0,18000,December salary
+Suresh,daily,Gardener,700,2026-12-03,,advance,0,0,500,UPI advance
 ```
 
 Column names are flexible: `employee` or `name` works for `worker`, `salary` or
-`wage` for `rate`, and `description` or `remarks` for `note`. A workers-only CSV
+`wage` for `rate`, `to` or `end date` for `end_date`, and `description` or
+`remarks` for `note`. `end_date` is optional; leave it empty for a single day. A workers-only CSV
 can leave the date and entry columns empty. A row with a date or entry type is
 imported as an entry.
 

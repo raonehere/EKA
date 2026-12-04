@@ -21,6 +21,7 @@
     workers: $('#staff-workers'), addWorker: $('#staff-add-worker'),
     entryTitle: $('#entry-title'), entryForm: $('#staff-entry-form'),
     entryId: $('#entry-id'), entryWorker: $('#entry-worker'), entryDate: $('#entry-date'),
+    entryEnd: $('#entry-end'),
     entryType: $('#entry-type'), entryDays: $('#entry-days'), entryHours: $('#entry-hours'),
     entryAmount: $('#entry-amount'),
     entrySave: $('#entry-save'), entryCancel: $('#entry-cancel'), entryHint: $('#entry-hint'),
@@ -58,6 +59,29 @@
   function daysInMonth(key) {
     var p = key.split('-').map(Number);
     return new Date(p[0], p[1], 0).getDate();
+  }
+  function rangeDays(start, end) {
+    if (!start || !end) return 0;
+    var a = Date.parse(start + 'T00:00:00Z');
+    var b = Date.parse(end + 'T00:00:00Z');
+    if (!isFinite(a) || !isFinite(b) || b < a) return 0;
+    return Math.floor((b - a) / 86400000) + 1;
+  }
+  function shiftMonth(key, delta) {
+    var p = key.split('-').map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1 + delta, 1));
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+  }
+  function shortDate(iso) {
+    var p = String(iso || '').split('-').map(Number);
+    if (p.length !== 3 || !p[1] || !p[2]) return iso || '';
+    return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-GB', {
+      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+    });
+  }
+  function dateText(e) {
+    if (!e.endDate || e.endDate === e.date) return shortDate(e.date);
+    return shortDate(e.date) + ' – ' + shortDate(e.endDate);
   }
   function monthTitle(key) {
     var p = key.split('-').map(Number);
@@ -248,15 +272,18 @@
       if (e.hours) when.push(e.hours + ' h');
       var whenText = when.length ? when.join(' · ') : '—';
       var tr = document.createElement('tr');
+      var actions = e.auto
+        ? '<td class="cell__actions"><span class="panel__note">Auto</span></td>'
+        : '<td class="cell__actions"><button class="chipbtn" type="button" data-edit-entry="' + e.id + '">Edit</button>' +
+          '<button class="chipbtn chipbtn--quiet" type="button" data-delete-entry="' + e.id + '">Delete</button></td>';
       tr.innerHTML =
-        '<td data-label="Date">' + esc(e.date) + '</td>' +
+        '<td data-label="Date">' + esc(dateText(e)) + '</td>' +
         '<td data-label="Worker"><span class="cell__strong">' + esc(e.worker) + '</span></td>' +
-        '<td data-label="Type"><span class="chip chip--staff-' + esc(e.type) + '">' + typeLabel(e.type) + '</span></td>' +
+        '<td data-label="Type"><span class="chip chip--staff-' + esc(e.type) + '">' + (e.auto ? 'Monthly wage' : typeLabel(e.type)) + '</span></td>' +
         '<td data-label="Days / hours">' + whenText + '</td>' +
         '<td data-label="Amount" class="acc__num">' + rupees(e.amount) + '</td>' +
         '<td data-label="Balance" class="acc__num' + (e.balance < 0 ? ' is-negative' : '') + '">' + rupees(e.balance) + '</td>' +
-        '<td class="cell__actions"><button class="chipbtn" type="button" data-edit-entry="' + e.id + '">Edit</button>' +
-          '<button class="chipbtn chipbtn--quiet" type="button" data-delete-entry="' + e.id + '">Delete</button></td>';
+        actions;
       el.entries.appendChild(tr);
     });
     el.entriesMore.hidden = entries.length <= 5;
@@ -264,6 +291,23 @@
   }
 
   /* ---------------- entry form -------------------------------------------- */
+  function dateRangeText() {
+    var start = el.entryDate.value;
+    var end = el.entryEnd.value;
+    if (!start || !end || end < start) return '';
+    return shortDate(start) + ' – ' + shortDate(end);
+  }
+
+  function syncDateRange() {
+    var type = el.entryType.value;
+    var start = el.entryDate.value;
+    var end = el.entryEnd.value;
+    if ((type === 'work' || type === 'leave') && start && end && end >= start) {
+      var span = rangeDays(start, end);
+      if (span) el.entryDays.value = String(span);
+    }
+  }
+
   function suggestAmount() {
     var w = findWorker(el.entryWorker.value);
     if (!w) {
@@ -272,16 +316,19 @@
     }
     var type = el.entryType.value;
     var days = num(el.entryDays.value);
+    var range = dateRangeText();
     var amount = 0;
     if (type === 'work') amount = Math.round(days * w.rate);
     else if (type === 'salary') amount = Math.round(w.rate);
     el.entryAmount.value = amount ? amount : '';
     if (type === 'work') {
-      el.entryHint.textContent = 'Daily rate ' + rupees(w.rate) + ' × ' + days + ' day' + (days === 1 ? '' : 's') + '.';
+      el.entryHint.textContent = 'Daily rate ' + rupees(w.rate) + ' × ' + days + ' day' + (days === 1 ? '' : 's') +
+        (range ? ' (' + range + ')' : '') + '.';
     } else if (type === 'salary') {
-      el.entryHint.textContent = 'Monthly rate ' + rupees(w.rate) + '.';
+      el.entryHint.textContent = 'Monthly rate ' + rupees(w.rate) + ' is counted for the month automatically.';
     } else if (type === 'leave') {
-      el.entryHint.textContent = 'Leave is counted in days; amount stays empty unless it is paid leave.';
+      el.entryHint.textContent = 'Leave is counted in days' + (range ? ' (' + range + ')' : '') +
+        '; amount stays empty unless it is paid leave.';
     } else {
       el.entryHint.textContent = 'Enter the amount for this ' + typeLabel(type).toLowerCase() + '.';
     }
@@ -290,6 +337,7 @@
   function resetEntryForm() {
     el.entryId.value = '';
     el.entryDate.value = todayISO();
+    el.entryEnd.value = '';
     el.entryType.value = 'work';
     el.entryDays.value = '1';
     el.entryHours.value = '0';
@@ -306,6 +354,7 @@
     el.entryId.value = e.id;
     el.entryWorker.value = e.workerId;
     el.entryDate.value = e.date;
+    el.entryEnd.value = e.endDate || '';
     el.entryType.value = e.type;
     el.entryDays.value = e.days || 0;
     el.entryHours.value = e.hours || 0;
@@ -319,16 +368,21 @@
 
   function saveEntry(e) {
     e.preventDefault();
+    syncDateRange();
     var payload = {
       id: el.entryId.value || '',
       workerId: el.entryWorker.value || '',
       date: el.entryDate.value || todayISO(),
+      endDate: el.entryEnd.value || '',
       type: el.entryType.value,
       days: num(el.entryDays.value),
       hours: num(el.entryHours.value),
       amount: el.entryAmount.value === '' ? 0 : Math.round(num(el.entryAmount.value))
     };
     if (!payload.workerId) { window.alert('Choose a worker first.'); return; }
+    if ((payload.type === 'work' || payload.type === 'leave') && payload.endDate && payload.endDate < payload.date) {
+      window.alert('The To date cannot be before the From date.'); return;
+    }
     if (payload.type === 'work' && !payload.days) { window.alert('Enter the number of days worked.'); return; }
     if ((payload.type === 'advance' || payload.type === 'payment') && !payload.amount) {
       window.alert('Enter the amount paid.'); return;
@@ -462,15 +516,17 @@
 
   function exportCsv() {
     var data = state.data || { workers: [], entries: [] };
-    var rows = [['worker', 'pay_type', 'role', 'rate', 'date', 'type', 'days', 'hours', 'amount', 'note']];
+    var rows = [['worker', 'pay_type', 'role', 'rate', 'date', 'end_date', 'type', 'days', 'hours', 'amount', 'note']];
     data.workers.forEach(function (w) {
-      var entries = data.entries.filter(function (e) { return String(e.workerId) === String(w.id); });
+      var entries = data.entries.filter(function (e) {
+        return !e.auto && String(e.workerId) === String(w.id);
+      });
       if (!entries.length) {
-        rows.push([w.name, w.payType, w.role, w.rate, '', '', '', '', '', w.notes]);
+        rows.push([w.name, w.payType, w.role, w.rate, '', '', '', '', '', '', w.notes]);
         return;
       }
       entries.forEach(function (e) {
-        rows.push([w.name, w.payType, w.role, w.rate, e.date, e.type, e.days, e.hours, e.amount, e.note]);
+        rows.push([w.name, w.payType, w.role, w.rate, e.date, e.endDate || '', e.type, e.days, e.hours, e.amount, e.note]);
       });
     });
     downloadCsv('eka-staff-' + state.month + '.csv', rows);
@@ -583,6 +639,7 @@
         out.entries.push({
           worker: name,
           date: pick(obj, ['date', 'work date', 'day']),
+          endDate: pick(obj, ['end date', 'end', 'to date', 'to']),
           type: entryTypeOf(rawEntryType || 'work'),
           days: num(pick(obj, ['days', 'day count', 'qty', 'quantity'])),
           hours: num(pick(obj, ['hours', 'hrs'])),
@@ -623,6 +680,37 @@
 
   /* ---------------- demo -------------------------------------------------- */
   function recalcDemo(data) {
+    var month = data.month || currentMonth();
+    var through = month;
+    data.entries = data.entries.filter(function (e) { return !e.auto; });
+
+    var salaryMonths = {};
+    data.entries.forEach(function (e) {
+      if (e.type === 'salary') salaryMonths[e.workerId + '|' + String(e.date).slice(0, 7)] = true;
+    });
+    data.workers.forEach(function (w) {
+      if (w.payType === 'daily' || !w.rate) return;
+      var start = w.startDate ? String(w.startDate).slice(0, 7) : '';
+      if (!start) {
+        data.entries.forEach(function (e) {
+          if (String(e.workerId) !== String(w.id)) return;
+          var m = String(e.date).slice(0, 7);
+          if (m && (!start || m < start)) start = m;
+        });
+      }
+      if (!start) start = month;
+      var m = start;
+      for (var guard = 0; m <= through && guard < 240; guard++) {
+        if (!salaryMonths[w.id + '|' + m]) {
+          data.entries.push({
+            id: 'auto-salary-' + w.id + '-' + m, workerId: w.id, date: m + '-01',
+            endDate: '', type: 'salary', days: 0, hours: 0, amount: w.rate, note: '', auto: true
+          });
+        }
+        m = shiftMonth(m, 1);
+      }
+    });
+
     var byId = {};
     data.workers.forEach(function (w) {
       w.earned = 0; w.paid = 0; w.balance = 0;
@@ -689,12 +777,8 @@
       { id: 3, workerId: 1, date: day(3), type: 'work', days: 1, hours: 0, amount: 800, note: '' },
       { id: 4, workerId: 1, date: day(3), type: 'extra', days: 0, hours: 2, amount: 300, note: 'Evening event' },
       { id: 5, workerId: 1, date: day(4), type: 'advance', days: 0, hours: 0, amount: 500, note: 'UPI advance' },
-      { id: 6, workerId: 2, date: day(1), type: 'salary', days: 0, hours: 0, amount: 18000, note: 'Monthly salary' },
       { id: 7, workerId: 2, date: day(5), type: 'payment', days: 0, hours: 0, amount: 10000, note: 'Bank transfer' },
-      { id: 8, workerId: 3, date: day(1), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
-      { id: 9, workerId: 3, date: day(2), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
-      { id: 10, workerId: 3, date: day(3), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
-      { id: 11, workerId: 3, date: day(4), type: 'work', days: 1, hours: 0, amount: 700, note: '' },
+      { id: 8, workerId: 3, date: day(1), endDate: day(4), type: 'work', days: 4, hours: 0, amount: 2800, note: 'Four days, not paid yet' },
       { id: 12, workerId: 3, date: day(6), type: 'leave', days: 1, hours: 0, amount: 0, note: 'Family function' },
       { id: 13, workerId: 4, date: day(1), type: 'salary', days: 0, hours: 0, amount: 12000, note: 'Monthly salary' },
       { id: 14, workerId: 4, date: day(5), type: 'payment', days: 0, hours: 0, amount: 12000, note: 'Paid in full' }
@@ -731,8 +815,8 @@
     } else {
       var id = state.data.entries.reduce(function (n, x) { return Math.max(n, x.id); }, 0) + 1;
       state.data.entries.push({
-        id: id, workerId: payload.workerId, date: payload.date, type: payload.type,
-        days: payload.days, hours: payload.hours, amount: payload.amount, note: payload.note
+        id: id, workerId: payload.workerId, date: payload.date, endDate: payload.endDate || '',
+        type: payload.type, days: payload.days, hours: payload.hours, amount: payload.amount, note: payload.note
       });
     }
     recalcDemo(state.data);
@@ -766,8 +850,8 @@
       if (!w) return;
       var id = state.data.entries.reduce(function (n, x) { return Math.max(n, x.id); }, 0) + 1;
       state.data.entries.push({
-        id: id, workerId: w.id, date: e.date || todayISO(), type: e.type || 'work',
-        days: e.days || 0, hours: e.hours || 0, amount: e.amount || 0, note: e.note || ''
+        id: id, workerId: w.id, date: e.date || todayISO(), endDate: e.endDate || '',
+        type: e.type || 'work', days: e.days || 0, hours: e.hours || 0, amount: e.amount || 0, note: e.note || ''
       });
     });
     recalcDemo(state.data);
@@ -809,7 +893,9 @@
   });
 
   el.entryWorker.addEventListener('change', suggestAmount);
-  el.entryType.addEventListener('change', suggestAmount);
+  el.entryType.addEventListener('change', function () { syncDateRange(); suggestAmount(); });
+  el.entryDate.addEventListener('input', function () { syncDateRange(); suggestAmount(); });
+  el.entryEnd.addEventListener('input', function () { syncDateRange(); suggestAmount(); });
   el.entryDays.addEventListener('input', suggestAmount);
 
   el.workers.addEventListener('click', function (e) {
