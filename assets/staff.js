@@ -284,7 +284,6 @@
         '<td data-label="Type"><span class="chip chip--staff-' + esc(uiType(e.type)) + '">' + typeLabel(e.type) + '</span></td>' +
         '<td data-label="Days">' + whenText + '</td>' +
         '<td data-label="Amount" class="acc__num">' + rupees(e.amount) + '</td>' +
-        '<td data-label="Balance" class="acc__num' + (e.balance < 0 ? ' is-negative' : '') + '">' + rupees(e.balance) + '</td>' +
         actions;
       el.entries.appendChild(tr);
     });
