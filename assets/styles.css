@@ -1,7 +1,6 @@
 /* EKA Forest v1, tokens from Figma (file JCo7G7wq0O9nfjeMvbZR0s, frame 2024:3) + Notion brand guidelines */
 @font-face{font-family:'Oswald';font-style:normal;font-weight:200 700;font-display:swap;src:url(fonts/oswald-latin.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin.woff2) format('woff2')}
-@font-face{font-family:'Sankofa Display';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/sankofa-display-latin.woff2) format('woff2')}
 
 :root{
   --paper:#c5b8a5;      /* Figma bg = brand secondary #C5B8A5 */
@@ -14,7 +13,6 @@
   --radius:29px;
   --f-head:'Oswald',system-ui,sans-serif;
   --f-body:'Inter',system-ui,sans-serif;
-  --f-disp:'Sankofa Display','Oswald',serif;
   --pad-l:137px; --pad-r:136px; /* Figma content edges: 137 → 1304 on 1440 */
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -62,8 +60,7 @@ ul{margin:0;padding:0;list-style:none}
 /* ---------- Buttons (Figma components 2024:71 / 2024:124) ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;padding:0 30px;
   border:1.5px solid var(--brown);color:var(--brown);text-decoration:none;
-  font:400 36px/60px var(--f-disp);letter-spacing:7.2px;text-transform:uppercase;
-  -webkit-text-stroke:0.0175em currentColor;paint-order:stroke fill;
+  font:500 30px/60px var(--f-head);letter-spacing:.14em;text-transform:uppercase;
   transition:background-color .2s,color .2s}
 .btn:hover,.btn:focus-visible{background:var(--brown);color:var(--paper)}
 .link{font:400 16px/24px var(--f-body);text-underline-offset:4px}
@@ -389,7 +386,7 @@ details p{margin:0;padding:0 20px 20px;font-size:17px;line-height:28px}
 }
 
 /* ---------- Quick fixes (Nov 2026) ---------- */
-/* Short rectangle buttons (1–2 words) use thick Sankofa. Buttons of 3+ words use Oswald at weight 500. Nav links stay at 300 and are not buttons. */
+/* Rectangle buttons use Oswald at weight 500; nav links stay at 300 and are not buttons. */
 .btn.btn--text{font:500 22px/28px var(--f-head);letter-spacing:.14em;padding-top:16px;padding-bottom:16px;text-align:center;-webkit-text-stroke:0;paint-order:normal}
 @media (max-width:719px){
   .btn.btn--text{font-size:18px;line-height:24px;letter-spacing:.12em;padding:14px 20px}
