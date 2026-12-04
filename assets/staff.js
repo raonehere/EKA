@@ -318,12 +318,15 @@
     var days = num(el.entryDays.value);
     var range = dateRangeText();
     var amount = 0;
-    if (type === 'work') amount = Math.round(days * w.rate);
+    if (type === 'work' && w.payType === 'daily') amount = Math.round(days * w.rate);
     else if (type === 'salary') amount = Math.round(w.rate);
     el.entryAmount.value = amount ? amount : '';
-    if (type === 'work') {
+    if (type === 'work' && w.payType === 'daily') {
       el.entryHint.textContent = 'Daily rate ' + rupees(w.rate) + ' × ' + days + ' day' + (days === 1 ? '' : 's') +
         (range ? ' (' + range + ')' : '') + '.';
+    } else if (type === 'work') {
+      el.entryHint.textContent = 'Attendance only' + (range ? ' (' + range + ')' : '') +
+        '. The monthly wage is counted automatically.';
     } else if (type === 'salary') {
       el.entryHint.textContent = 'Monthly rate ' + rupees(w.rate) + ' is counted for the month automatically.';
     } else if (type === 'leave') {
@@ -806,7 +809,7 @@
   function applyDemoEntry(payload) {
     var worker = findWorker(payload.workerId);
     if (worker && !payload.amount) {
-      if (payload.type === 'work') payload.amount = Math.round(payload.days * worker.rate);
+      if (payload.type === 'work' && worker.payType === 'daily') payload.amount = Math.round(payload.days * worker.rate);
       if (payload.type === 'salary') payload.amount = Math.round(worker.rate);
     }
     if (payload.id) {

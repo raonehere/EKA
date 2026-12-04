@@ -1389,7 +1389,9 @@ async function staffSaveEntry(env, body) {
   if (amount < 0 || amount > 10000000) return { error: 'Amount must be between ₹0 and ₹1,00,00,000.' };
 
   // Daily work and a monthly salary can fill themselves from the worker rate.
-  if (!amount && type === 'work') amount = Math.round(days * worker.rate);
+  // For salaried/monthly workers a Work row is attendance only: their wage is
+  // added automatically, so it must not be multiplied by the monthly rate.
+  if (!amount && type === 'work' && worker.payType === 'daily') amount = Math.round(days * worker.rate);
   if (!amount && type === 'salary') amount = Math.round(worker.rate);
   if (!amount && (type === 'advance' || type === 'payment')) return { error: 'Enter the amount paid.' };
 

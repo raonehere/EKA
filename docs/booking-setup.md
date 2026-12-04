@@ -452,7 +452,7 @@ renaming a column in Notion breaks the page until the Worker is updated.
 
 | Type | What it records |
 |---|---|
-| Work | days or hours worked. Pick **From** and **To** to record several days at once; the days and amount fill automatically. Leave **To** empty for a single day. For a daily worker the amount fills from the daily rate |
+| Work | days or hours worked. Pick **From** and **To** to record several days at once; the days fill automatically. Leave **To** empty for a single day. For a daily worker the amount also fills from the daily rate; for salaried and monthly workers it records attendance only |
 | Salary | the monthly salary. For a salaried or monthly worker the amount fills from the monthly rate. This is optional: the monthly wage is counted automatically |
 | Extra work | overtime, an event shift or a bonus |
 | Leave | leave days. Amount stays empty unless it is paid leave |
