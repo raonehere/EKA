@@ -18,9 +18,9 @@ Guest
 Everything below is one-time setup. Budget about half an hour.
 
 The guest sees four short steps: **who's coming**, **dates**, **details**
-(name, WhatsApp number and stay type), then **review and reserve**. The review
-shows the dates, nights, guests, tents, total, balance and the advance due. There
-is no lunch option or ID upload in the page.
+(name, WhatsApp number, stay type and an ID proof), then **review and reserve**.
+The review shows the dates, nights, guests, tents, total, balance and the advance
+due. There is no lunch option in the page.
 
 ---
 
@@ -558,13 +558,14 @@ placeholder UPI ID, and nothing is saved, useful for review.
 2. Pick a range, add your details, then continue to Review; the summary shows
    nights, guests, tents, total, balance and the advance.
 3. Three paying guests → **two tents**. A solo guest → one whole tent.
-4. Submit with an empty name / bad phone / no stay type → inline errors.
+4. Submit with an empty name / bad phone / no stay type / no ID → inline errors.
 5. Submit properly → the payment panel opens with a QR and your UPI ID.
 6. Scan the QR with your own phone: it should open your UPI app with the advance amount
    and the reference in the note.
 7. Upload a screenshot → confirmation screen says "We're checking your payment".
 8. In Notion: a row exists with `Booking status = Payment review`, the
-   screenshot in `Payment`, and the reference in `reference`.
+   uploaded ID in `ID proof`, the screenshot in `Payment`, and the reference in
+   `reference`.
 9. Set it to `Confirmed` → the dates stay blocked and the manage page shows the
    two action buttons.
 10. Block a date in Notion (`Type = Blocked`, `Tents = 11`) → it disappears from

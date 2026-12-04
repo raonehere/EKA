@@ -95,6 +95,7 @@
     payLabel: $('#pay-btn-label'),
     name: $('#name'),
     phone: $('#phone'),
+    idProof: $('#id-proof'),
     paying: $('#paying'),
     payingText: $('#paying-text'),
     confirm: $('#confirm'),
@@ -511,6 +512,7 @@
   }
 
   /* ---------------- steps ----------------------------------------------- */
+  var ID_MAX = 8 * 1024 * 1024;
   var step = 1;
 
   /* Checks one step, shows its errors and returns the first field that failed (or null). */
@@ -533,6 +535,9 @@
       fail('name', el.name.value.trim().length < 2 ? 'Please tell us your name.' : '');
       fail('phone', el.phone.value.replace(/\D/g, '').length === 10 ? '' : 'Enter a 10-digit Indian mobile number.');
       fail('visitType', state.visitType ? '' : 'Choose whether this is a regular stay or an event.');
+      var idFile = el.idProof.files && el.idProof.files[0];
+      fail('idproof', !idFile ? 'Upload a photo or PDF of your ID to continue.'
+        : idFile.size > ID_MAX ? 'That ID file is too large. Please pick one under 8 MB.' : '');
     }
 
     return first;
@@ -553,7 +558,7 @@
       document.getElementById('calendar').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    var node = $('#' + name);
+    var node = $('#' + (name === 'idproof' ? 'id-proof' : name));
     if (!node) return;
     node.scrollIntoView({ behavior: 'smooth', block: 'center' });
     try { node.focus({ preventScroll: true }); } catch (e) {}
@@ -820,6 +825,17 @@
     }
   }
 
+  async function uploadIdProof(file) {
+    if (DEMO) return;
+    var fd = new FormData();
+    fd.append('reference', state.order.reference);
+    fd.append('token', state.order.token || '');
+    fd.append('file', file, file.name || 'id-proof');
+    var res = await fetch(API + '/bookings/id', { method: 'POST', body: fd });
+    var body = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(body.error || 'We could not store your ID proof. Please try again.');
+  }
+
   async function submit() {
     if (state.busy) return;
     if (!validateForm()) return;
@@ -854,6 +870,8 @@
         state.order = body;
         state.paid = false;
       }
+      busy(true, 'Sending your ID proof…');
+      await uploadIdProof(el.idProof.files[0]);
     } catch (e) {
       fail(e.message || 'Something went wrong. Please try again or message us on WhatsApp.');
       return;

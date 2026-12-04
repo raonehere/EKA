@@ -176,6 +176,7 @@
   font:400 11px/1 var(--f-head);letter-spacing:.15em;text-transform:uppercase;color:var(--brown);
 }
 .field__opt{letter-spacing:.04em;text-transform:none;font-family:var(--f-body);font-size:12px;opacity:.6}
+.field__req{letter-spacing:.04em;text-transform:none;font-family:var(--f-body);font-size:12px;opacity:.6}
 
 .field input,.field select,.field textarea{
   width:100%;font:400 16px/24px var(--f-body);color:var(--brown);

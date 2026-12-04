@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=14">
+<link rel="stylesheet" href="../../assets/book.css?v=15">
 </head>
 <body>
 
@@ -185,6 +185,13 @@
         </div>
         <p class="field__hint" id="phone-help">10 digits. We'll confirm your stay here.</p>
         <p class="field__err" data-err-for="phone"></p>
+      </div>
+
+      <div class="field">
+        <label for="id-proof">ID proof <span class="field__req">(required)</span></label>
+        <input id="id-proof" name="idProof" type="file" accept="image/*,application/pdf" required>
+        <p class="field__hint">Aadhaar, passport or driving licence. A photo or PDF, under 8 MB. Every guest over 18 needs one; we keep it with your booking and only use it to check in.</p>
+        <p class="field__err" data-err-for="idproof"></p>
       </div>
 
       <fieldset class="visit-type" id="visit-type-field">
@@ -459,7 +466,7 @@
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=7"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=17" defer></script>
+<script src="../../assets/book.js?v=18" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
