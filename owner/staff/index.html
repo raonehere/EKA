@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
 <link rel="stylesheet" href="../../assets/accounts.css?v=6">
-<link rel="stylesheet" href="../../assets/staff.css?v=8">
+<link rel="stylesheet" href="../../assets/staff.css?v=13">
 </head>
 <body>
 
@@ -99,14 +99,14 @@
             </select>
           </label>
         </div>
-        <div class="staff-form__row">
+        <div class="staff-form__row staff-form__row--entry-days">
           <label class="field">
             <span class="field__label">Days</span>
             <input type="number" id="entry-days" min="0" max="366" step="0.5" value="1">
           </label>
           <label class="field">
             <span class="field__label">Amount (₹)</span>
-            <input type="number" id="entry-amount" min="0" max="10000000" step="1" placeholder="auto">
+            <input type="number" id="entry-amount" min="0" max="10000000" step="1" placeholder="Leave blank to calculate">
           </label>
         </div>
         <div class="staff-form__actions">
@@ -243,6 +243,6 @@
 </footer>
 
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/staff.js?v=8" defer></script>
+<script src="../../assets/staff.js?v=9" defer></script>
 </body>
 </html>
