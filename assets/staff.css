@@ -11,6 +11,10 @@
 
 .staff-form--entry{max-width:1000px}
 #staff-insights .booktable{margin-top:0}
+.staff-insights-table td{padding-top:8px;padding-bottom:8px;vertical-align:middle}
+.staff-insights-table tfoot th,.staff-insights-table tfoot td{padding-top:12px;padding-bottom:10px}
+#staff-insights .booktable tfoot tr{border-top:2px solid rgba(101,67,48,.55)}
+#staff-insights .booktable tfoot th{border-top:0}
 .staff-insights-table .is-negative,.staff-table .is-negative{color:#8c2f1f}
 .staff-more{margin-top:12px}
 

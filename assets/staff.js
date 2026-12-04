@@ -36,7 +36,7 @@
   };
   if (!el.dash) return;
 
-  var state = { key: '', month: '', data: null, busy: false, showAllEntries: false };
+  var state = { key: '', month: '', data: null, busy: false, showAllEntries: false, amountTouched: false };
 
   /* ---------------- helpers ---------------------------------------------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -284,7 +284,6 @@
         '<td data-label="Type"><span class="chip chip--staff-' + esc(uiType(e.type)) + '">' + typeLabel(e.type) + '</span></td>' +
         '<td data-label="Days">' + whenText + '</td>' +
         '<td data-label="Amount" class="acc__num">' + rupees(e.amount) + '</td>' +
-        '<td data-label="Balance" class="acc__num' + (e.balance < 0 ? ' is-negative' : '') + '">' + rupees(e.balance) + '</td>' +
         actions;
       el.entries.appendChild(tr);
     });
@@ -331,8 +330,10 @@
     }
     var amount = 0;
     if (type === 'work') amount = Math.round(w.payType === 'daily' ? days * w.rate : (already ? 0 : w.rate));
-    el.entryAmount.value = amount ? amount : '';
-    if (type === 'work' && w.payType === 'daily') {
+    if (!state.amountTouched) el.entryAmount.value = amount ? amount : '';
+    if (state.amountTouched && type !== 'payment') {
+      el.entryHint.textContent = 'Using the amount you entered.';
+    } else if (type === 'work' && w.payType === 'daily') {
       el.entryHint.textContent = 'Daily rate ' + rupees(w.rate) + ' × ' + days + ' day' + (days === 1 ? '' : 's') +
         (range ? ' (' + range + ')' : '') + '.';
     } else if (type === 'work') {
@@ -348,6 +349,7 @@
   }
 
   function resetEntryForm() {
+    state.amountTouched = false;
     el.entryId.value = '';
     el.entryDate.value = todayISO();
     el.entryEnd.value = '';
@@ -370,6 +372,7 @@
     el.entryType.value = uiType(e.type);
     el.entryDays.value = e.days || 0;
     el.entryAmount.value = e.amount || '';
+    state.amountTouched = true;
     el.entryTitle.textContent = 'Edit entry';
     el.entrySave.textContent = 'Update entry';
     el.entryCancel.hidden = false;
@@ -911,6 +914,7 @@
   el.entryDate.addEventListener('input', function () { syncDateRange(); suggestAmount(); });
   el.entryEnd.addEventListener('input', function () { syncDateRange(); suggestAmount(); });
   el.entryDays.addEventListener('input', suggestAmount);
+  el.entryAmount.addEventListener('input', function () { state.amountTouched = true; suggestAmount(); });
 
   el.workers.addEventListener('click', function (e) {
     var edit = e.target.closest('button[data-edit-worker]');
