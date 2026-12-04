@@ -1388,10 +1388,12 @@ async function staffSaveEntry(env, body) {
   let amount = Math.round(Number(body.amount) || 0);
   if (amount < 0 || amount > 10000000) return { error: 'Amount must be between ₹0 and ₹1,00,00,000.' };
 
-  // Daily work and a monthly salary can fill themselves from the worker rate.
-  // For salaried/monthly workers a Work row is attendance only: their wage is
-  // added automatically, so it must not be multiplied by the monthly rate.
-  if (!amount && type === 'work' && worker.payType === 'daily') amount = Math.round(days * worker.rate);
+  // Daily work = days × daily rate. Monthly work = the monthly wage. A monthly
+  // wage is also added automatically when no Work or Salary row exists for the
+  // month, so the wage is never missed and never counted twice.
+  if (!amount && type === 'work') {
+    amount = Math.round(worker.payType === 'daily' ? days * worker.rate : worker.rate);
+  }
   if (!amount && type === 'salary') amount = Math.round(worker.rate);
   if (!amount && (type === 'advance' || type === 'payment')) return { error: 'Enter the amount paid.' };
 
@@ -1485,7 +1487,7 @@ function staffSalaryStart(worker, entries) {
 function staffAutoSalaries(workers, entries, throughMonth) {
   const haveSalary = new Set(
     entries
-      .filter(e => e.type === 'salary')
+      .filter(e => e.type === 'salary' || (e.type === 'work' && Number(e.amount) > 0))
       .map(e => String(e.workerId) + '|' + monthKey(e.date))
   );
   const out = [];

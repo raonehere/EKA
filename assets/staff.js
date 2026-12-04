@@ -22,7 +22,7 @@
     entryTitle: $('#entry-title'), entryForm: $('#staff-entry-form'),
     entryId: $('#entry-id'), entryWorker: $('#entry-worker'), entryDate: $('#entry-date'),
     entryEnd: $('#entry-end'),
-    entryType: $('#entry-type'), entryDays: $('#entry-days'), entryHours: $('#entry-hours'),
+    entryType: $('#entry-type'), entryDays: $('#entry-days'),
     entryAmount: $('#entry-amount'),
     entrySave: $('#entry-save'), entryCancel: $('#entry-cancel'), entryHint: $('#entry-hint'),
     workerPanel: $('#worker-panel'), workerTitle: $('#worker-title'), workerForm: $('#worker-form'),
@@ -88,10 +88,15 @@
     return new Date(p[0], p[1] - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   }
   function typeLabel(type) {
-    return { work: 'Work', salary: 'Salary', extra: 'Extra work', leave: 'Leave', advance: 'Advance', payment: 'Payment' }[type] || type;
+    return { work: 'Worked', salary: 'Worked', extra: 'Worked', leave: 'Leave', advance: 'Payment', payment: 'Payment' }[type] || 'Worked';
+  }
+  function uiType(type) {
+    if (type === 'leave' || type === 'payment') return type;
+    if (type === 'advance') return 'payment';
+    return 'work';
   }
   function payLabel(type) {
-    return { daily: 'Daily wage', salaried: 'Salaried', monthly: 'Monthly wage' }[type] || 'Daily wage';
+    return type === 'daily' ? 'Daily wage' : 'Monthly wage';
   }
   function rateLabel(w) {
     return rupees(w.rate) + (w.payType === 'daily' ? ' / day' : ' / month');
@@ -267,10 +272,7 @@
     el.entries.innerHTML = '';
     var shown = state.showAllEntries ? entries : entries.slice(0, 5);
     shown.forEach(function (e) {
-      var when = [];
-      if (e.days) when.push(e.days + ' day' + (e.days === 1 ? '' : 's'));
-      if (e.hours) when.push(e.hours + ' h');
-      var whenText = when.length ? when.join(' · ') : '—';
+      var whenText = e.days ? e.days + ' day' + (e.days === 1 ? '' : 's') : '—';
       var tr = document.createElement('tr');
       var actions = e.auto
         ? '<td class="cell__actions"><span class="panel__note">Auto</span></td>'
@@ -279,8 +281,8 @@
       tr.innerHTML =
         '<td data-label="Date">' + esc(dateText(e)) + '</td>' +
         '<td data-label="Worker"><span class="cell__strong">' + esc(e.worker) + '</span></td>' +
-        '<td data-label="Type"><span class="chip chip--staff-' + esc(e.type) + '">' + (e.auto ? 'Monthly wage' : typeLabel(e.type)) + '</span></td>' +
-        '<td data-label="Days / hours">' + whenText + '</td>' +
+        '<td data-label="Type"><span class="chip chip--staff-' + esc(uiType(e.type)) + '">' + typeLabel(e.type) + '</span></td>' +
+        '<td data-label="Days">' + whenText + '</td>' +
         '<td data-label="Amount" class="acc__num">' + rupees(e.amount) + '</td>' +
         '<td data-label="Balance" class="acc__num' + (e.balance < 0 ? ' is-negative' : '') + '">' + rupees(e.balance) + '</td>' +
         actions;
@@ -317,23 +319,31 @@
     var type = el.entryType.value;
     var days = num(el.entryDays.value);
     var range = dateRangeText();
+    var month = String(el.entryDate.value || todayISO()).slice(0, 7);
+    var already = false;
+    if (type === 'work' && w.payType !== 'daily' && state.data && state.data.entries) {
+      already = state.data.entries.some(function (e) {
+        return !e.auto && String(e.workerId) === String(w.id) &&
+          String(e.date).slice(0, 7) === month &&
+          (e.type === 'salary' || (e.type === 'work' && Number(e.amount) > 0)) &&
+          String(e.id) !== String(el.entryId.value);
+      });
+    }
     var amount = 0;
-    if (type === 'work' && w.payType === 'daily') amount = Math.round(days * w.rate);
-    else if (type === 'salary') amount = Math.round(w.rate);
+    if (type === 'work') amount = Math.round(w.payType === 'daily' ? days * w.rate : (already ? 0 : w.rate));
     el.entryAmount.value = amount ? amount : '';
     if (type === 'work' && w.payType === 'daily') {
       el.entryHint.textContent = 'Daily rate ' + rupees(w.rate) + ' × ' + days + ' day' + (days === 1 ? '' : 's') +
         (range ? ' (' + range + ')' : '') + '.';
     } else if (type === 'work') {
-      el.entryHint.textContent = 'Attendance only' + (range ? ' (' + range + ')' : '') +
-        '. The monthly wage is counted automatically.';
-    } else if (type === 'salary') {
-      el.entryHint.textContent = 'Monthly rate ' + rupees(w.rate) + ' is counted for the month automatically.';
+      el.entryHint.textContent = already
+        ? 'Monthly wage already added for this month; this row only records days.'
+        : 'Monthly wage ' + rupees(w.rate) + ' for the month' + (range ? ' (' + range + ')' : '') + '.';
     } else if (type === 'leave') {
       el.entryHint.textContent = 'Leave is counted in days' + (range ? ' (' + range + ')' : '') +
         '; amount stays empty unless it is paid leave.';
     } else {
-      el.entryHint.textContent = 'Enter the amount for this ' + typeLabel(type).toLowerCase() + '.';
+      el.entryHint.textContent = 'Enter the amount paid.';
     }
   }
 
@@ -343,7 +353,6 @@
     el.entryEnd.value = '';
     el.entryType.value = 'work';
     el.entryDays.value = '1';
-    el.entryHours.value = '0';
     el.entryAmount.value = '';
     el.entryTitle.textContent = 'Add entry';
     el.entrySave.textContent = 'Save entry';
@@ -358,9 +367,8 @@
     el.entryWorker.value = e.workerId;
     el.entryDate.value = e.date;
     el.entryEnd.value = e.endDate || '';
-    el.entryType.value = e.type;
+    el.entryType.value = uiType(e.type);
     el.entryDays.value = e.days || 0;
-    el.entryHours.value = e.hours || 0;
     el.entryAmount.value = e.amount || '';
     el.entryTitle.textContent = 'Edit entry';
     el.entrySave.textContent = 'Update entry';
@@ -379,15 +387,18 @@
       endDate: el.entryEnd.value || '',
       type: el.entryType.value,
       days: num(el.entryDays.value),
-      hours: num(el.entryHours.value),
+      hours: 0,
       amount: el.entryAmount.value === '' ? 0 : Math.round(num(el.entryAmount.value))
     };
     if (!payload.workerId) { window.alert('Choose a worker first.'); return; }
+    var worker = findWorker(payload.workerId);
     if ((payload.type === 'work' || payload.type === 'leave') && payload.endDate && payload.endDate < payload.date) {
       window.alert('The To date cannot be before the From date.'); return;
     }
-    if (payload.type === 'work' && !payload.days) { window.alert('Enter the number of days worked.'); return; }
-    if ((payload.type === 'advance' || payload.type === 'payment') && !payload.amount) {
+    if (payload.type === 'work' && !payload.days && worker && worker.payType === 'daily') {
+      window.alert('Enter the number of days worked.'); return;
+    }
+    if (payload.type === 'payment' && !payload.amount) {
       window.alert('Enter the amount paid.'); return;
     }
 
@@ -411,7 +422,7 @@
     el.workerId.value = w ? w.id : '';
     el.workerName.value = w ? w.name : '';
     el.workerRole.value = w ? w.role : '';
-    el.workerPayType.value = w ? w.payType : 'daily';
+    el.workerPayType.value = w && w.payType === 'daily' ? 'daily' : (w ? 'monthly' : 'daily');
     el.workerRate.value = w ? w.rate : '';
     el.workerPhone.value = w ? w.phone : '';
     el.workerStart.value = w ? w.startDate : '';
@@ -689,7 +700,8 @@
 
     var salaryMonths = {};
     data.entries.forEach(function (e) {
-      if (e.type === 'salary') salaryMonths[e.workerId + '|' + String(e.date).slice(0, 7)] = true;
+      var paidMonth = e.type === 'salary' || (e.type === 'work' && Number(e.amount) > 0);
+      if (paidMonth) salaryMonths[e.workerId + '|' + String(e.date).slice(0, 7)] = true;
     });
     data.workers.forEach(function (w) {
       if (w.payType === 'daily' || !w.rate) return;
@@ -772,19 +784,17 @@
       { id: 1, name: 'Ramesh', role: 'Cook', payType: 'daily', rate: 800, phone: '', active: true, startDate: '', notes: '' },
       { id: 2, name: 'Meena', role: 'Manager', payType: 'monthly', rate: 18000, phone: '', active: true, startDate: '', notes: '' },
       { id: 3, name: 'Suresh', role: 'Gardener', payType: 'daily', rate: 700, phone: '', active: true, startDate: '', notes: '' },
-      { id: 4, name: 'Lakshmi', role: 'Cleaning', payType: 'salaried', rate: 12000, phone: '', active: true, startDate: '', notes: '' }
+      { id: 4, name: 'Lakshmi', role: 'Cleaning', payType: 'monthly', rate: 12000, phone: '', active: true, startDate: '', notes: '' }
     ];
     var entries = [
-      { id: 1, workerId: 1, date: day(1), type: 'work', days: 1, hours: 0, amount: 800, note: 'Morning shift' },
-      { id: 2, workerId: 1, date: day(2), type: 'work', days: 1, hours: 0, amount: 800, note: '' },
-      { id: 3, workerId: 1, date: day(3), type: 'work', days: 1, hours: 0, amount: 800, note: '' },
-      { id: 4, workerId: 1, date: day(3), type: 'extra', days: 0, hours: 2, amount: 300, note: 'Evening event' },
-      { id: 5, workerId: 1, date: day(4), type: 'advance', days: 0, hours: 0, amount: 500, note: 'UPI advance' },
-      { id: 7, workerId: 2, date: day(5), type: 'payment', days: 0, hours: 0, amount: 10000, note: 'Bank transfer' },
-      { id: 8, workerId: 3, date: day(1), endDate: day(4), type: 'work', days: 4, hours: 0, amount: 2800, note: 'Four days, not paid yet' },
-      { id: 12, workerId: 3, date: day(6), type: 'leave', days: 1, hours: 0, amount: 0, note: 'Family function' },
-      { id: 13, workerId: 4, date: day(1), type: 'salary', days: 0, hours: 0, amount: 12000, note: 'Monthly salary' },
-      { id: 14, workerId: 4, date: day(5), type: 'payment', days: 0, hours: 0, amount: 12000, note: 'Paid in full' }
+      { id: 1, workerId: 1, date: day(1), type: 'work', days: 1, amount: 800, note: 'Morning shift' },
+      { id: 2, workerId: 1, date: day(2), type: 'work', days: 1, amount: 800, note: '' },
+      { id: 3, workerId: 1, date: day(3), type: 'work', days: 1, amount: 800, note: '' },
+      { id: 5, workerId: 1, date: day(4), type: 'payment', days: 0, amount: 500, note: 'Paid weekly' },
+      { id: 7, workerId: 2, date: day(5), type: 'payment', days: 0, amount: 10000, note: 'Bank transfer' },
+      { id: 8, workerId: 3, date: day(1), endDate: day(4), type: 'work', days: 4, amount: 2800, note: 'Four days, not paid yet' },
+      { id: 12, workerId: 3, date: day(6), type: 'leave', days: 1, amount: 0, note: 'Family function' },
+      { id: 14, workerId: 4, date: day(5), type: 'payment', days: 0, amount: 12000, note: 'Paid in full' }
     ];
     return recalcDemo({ month: month, label: monthTitle(month), workers: workers, entries: entries });
   }
@@ -809,8 +819,9 @@
   function applyDemoEntry(payload) {
     var worker = findWorker(payload.workerId);
     if (worker && !payload.amount) {
-      if (payload.type === 'work' && worker.payType === 'daily') payload.amount = Math.round(payload.days * worker.rate);
-      if (payload.type === 'salary') payload.amount = Math.round(worker.rate);
+      if (payload.type === 'work') {
+        payload.amount = Math.round(worker.payType === 'daily' ? payload.days * worker.rate : worker.rate);
+      }
     }
     if (payload.id) {
       var e = findEntry(payload.id);
