@@ -1218,6 +1218,10 @@ function nNum(n) { return { number: Number.isFinite(Number(n)) ? Number(n) : 0 }
 function nSelect(name) { return name ? { select: { name } } : { select: null }; }
 function nCheck(v) { return { checkbox: !!v }; }
 function nDate(s) { return s ? { date: { start: s } } : { date: null }; }
+function nDateRange(start, end) {
+  if (!start) return { date: null };
+  return { date: end && end >= start ? { start, end } : { start } };
+}
 function nPhone(s) { return { phone_number: s ? String(s).slice(0, 40) : null }; }
 function nRelation(ids) { return { relation: (ids || []).filter(Boolean).map(id => ({ id })) }; }
 
@@ -1228,8 +1232,16 @@ function pNum(p) { return p && typeof p.number === 'number' ? p.number : 0; }
 function pSelect(p) { return p && p.select && p.select.name ? p.select.name : ''; }
 function pCheck(p) { return !!(p && p.checkbox); }
 function pDate(p) { const d = p && p.date && p.date.start; return d ? String(d).slice(0, 10) : ''; }
+function pDateEnd(p) { const d = p && p.date && p.date.end; return d ? String(d).slice(0, 10) : ''; }
 function pPhone(p) { return p && p.phone_number ? String(p.phone_number) : ''; }
 function pRelation(p) { return ((p && p.relation) || []).map(r => r.id).filter(Boolean); }
+
+function inclusiveDays(start, end) {
+  const a = Date.parse(start + 'T00:00:00Z');
+  const b = Date.parse(end + 'T00:00:00Z');
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return 0;
+  return Math.floor((b - a) / 86400000) + 1;
+}
 
 function payTypeOf(v) {
   const s = String(v || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
@@ -1270,6 +1282,7 @@ function staffEntryOut(page) {
     id: page.id,
     workerId: pRelation(p.Worker)[0] || '',
     date: pDate(p.Date),
+    endDate: pDateEnd(p.Date),
     type: entryTypeOf(pSelect(p.Type)),
     days: pNum(p.Days),
     hours: pNum(p.Hours),
@@ -1353,8 +1366,9 @@ async function staffSaveWorker(env, body) {
   return { id: created.id };
 }
 
-function staffEntryTitle(name, date, type) {
-  return `${name} · ${date} · ${STAFF_TYPE_LABEL[type] || 'Work'}`.slice(0, 200);
+function staffEntryTitle(name, date, type, endDate) {
+  const span = endDate && endDate !== date ? date + ' → ' + endDate : date;
+  return `${name} · ${span} · ${STAFF_TYPE_LABEL[type] || 'Work'}`.slice(0, 200);
 }
 
 async function staffSaveEntry(env, body) {
@@ -1366,20 +1380,27 @@ async function staffSaveEntry(env, body) {
 
   const date = isDate(body.date) ? body.date : todayIST();
   const type = entryTypeOf(body.type);
-  const days = Math.max(0, Math.min(31, Number(body.days) || 0));
+  const rawEnd = body.endDate || body.end_date || '';
+  const endDate = (type === 'work' || type === 'leave') && isDate(rawEnd) && rawEnd >= date ? rawEnd : '';
+  let days = Math.max(0, Math.min(366, Number(body.days) || 0));
+  if (endDate && !days) days = inclusiveDays(date, endDate);
   const hours = Math.max(0, Math.min(24, Number(body.hours) || 0));
   let amount = Math.round(Number(body.amount) || 0);
   if (amount < 0 || amount > 10000000) return { error: 'Amount must be between ₹0 and ₹1,00,00,000.' };
 
-  // Daily work and a monthly salary can fill themselves from the worker rate.
-  if (!amount && type === 'work') amount = Math.round(days * worker.rate);
+  // Daily work = days × daily rate. Monthly work = the monthly wage. A monthly
+  // wage is also added automatically when no Work or Salary row exists for the
+  // month, so the wage is never missed and never counted twice.
+  if (!amount && type === 'work') {
+    amount = Math.round(worker.payType === 'daily' ? days * worker.rate : worker.rate);
+  }
   if (!amount && type === 'salary') amount = Math.round(worker.rate);
   if (!amount && (type === 'advance' || type === 'payment')) return { error: 'Enter the amount paid.' };
 
   const props = {
-    Entry: nTitle(staffEntryTitle(worker.name, date, type)),
+    Entry: nTitle(staffEntryTitle(worker.name, date, type, endDate)),
     Worker: nRelation([workerId]),
-    Date: nDate(date),
+    Date: nDateRange(date, endDate),
     Type: nSelect(STAFF_TYPE_LABEL[type]),
     Days: nNum(days),
     Hours: nNum(hours),
@@ -1442,6 +1463,59 @@ function staffSummary(workers, monthEntries, allEntries) {
   return rows;
 }
 
+function shiftMonth(key, delta) {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+}
+
+function staffSalaryStart(worker, entries) {
+  if (worker.startDate) return monthKey(worker.startDate);
+  let earliest = '';
+  entries.forEach(e => {
+    if (String(e.workerId) !== String(worker.id)) return;
+    const day = String(e.date || '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && (!earliest || day < earliest)) earliest = day;
+  });
+  return earliest ? monthKey(earliest) : monthKey(todayIST());
+}
+
+/* Monthly and salaried workers earn their rate every month from the month
+   they started (or their first entry) through this month. A real Salary row
+   for a month wins, so editing the wage never double-counts. Unpaid months
+   simply stay in the balance. */
+function staffAutoSalaries(workers, entries, throughMonth) {
+  const haveSalary = new Set(
+    entries
+      .filter(e => e.type === 'salary' || (e.type === 'work' && Number(e.amount) > 0))
+      .map(e => String(e.workerId) + '|' + monthKey(e.date))
+  );
+  const out = [];
+  workers
+    .filter(w => w.payType !== 'daily' && w.rate > 0)
+    .forEach(w => {
+      let m = staffSalaryStart(w, entries);
+      for (let guard = 0; m <= throughMonth && guard < 240; guard++) {
+        if (!haveSalary.has(String(w.id) + '|' + m)) {
+          out.push({
+            id: `auto-salary-${w.id}-${m}`,
+            workerId: w.id,
+            date: m + '-01',
+            endDate: '',
+            type: 'salary',
+            days: 0,
+            hours: 0,
+            amount: w.rate,
+            note: '',
+            auto: true
+          });
+        }
+        m = shiftMonth(m, 1);
+      }
+    });
+  return out;
+}
+
 async function ownerStaff(request, env) {
   if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
   const missing = staffMissing(env);
@@ -1461,7 +1535,10 @@ async function ownerStaff(request, env) {
     ]);
     const workers = workerPages.map(staffWorkerOut)
       .sort((a, b) => (Number(b.active) - Number(a.active)) || a.name.localeCompare(b.name));
-    const allEntries = entryPages.map(staffEntryOut);
+    const recordedEntries = entryPages.map(staffEntryOut);
+    const todayMonth = monthKey(todayIST());
+    const autoEntries = staffAutoSalaries(workers, recordedEntries, key > todayMonth ? key : todayMonth);
+    const allEntries = recordedEntries.concat(autoEntries);
     const monthEntries = allEntries.filter(e => e.date >= first && e.date <= last);
 
     // Running balance per worker, so every entry can show what was still owed after it.

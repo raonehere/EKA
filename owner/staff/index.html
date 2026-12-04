@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
 <link rel="stylesheet" href="../../assets/accounts.css?v=6">
-<link rel="stylesheet" href="../../assets/staff.css?v=5">
+<link rel="stylesheet" href="../../assets/staff.css?v=7">
 </head>
 <body>
 
@@ -73,39 +73,36 @@
     <section class="panel panel--entry" id="entry-panel">
       <div class="panel__head">
         <h2 class="h3" id="entry-title">Add entry</h2>
-        <p class="panel__note">Salary, daily work, leave, extra work, advance or payment.</p>
+        <p class="panel__note">Worked, leave or payment.</p>
       </div>
       <form class="staff-form staff-form--entry" id="staff-entry-form" novalidate>
         <input type="hidden" id="entry-id">
-        <div class="staff-form__row staff-form__row--three">
+        <div class="staff-form__row staff-form__row--four">
           <label class="field">
             <span class="field__label">Worker</span>
             <select id="entry-worker" required></select>
           </label>
           <label class="field">
-            <span class="field__label">Date</span>
+            <span class="field__label">From date</span>
             <input type="date" id="entry-date">
+          </label>
+          <label class="field">
+            <span class="field__label">To date</span>
+            <input type="date" id="entry-end">
           </label>
           <label class="field">
             <span class="field__label">Type</span>
             <select id="entry-type">
-              <option value="work">Work / daily wage</option>
-              <option value="salary">Salary</option>
-              <option value="extra">Extra work</option>
+              <option value="work">Worked</option>
               <option value="leave">Leave</option>
-              <option value="advance">Advance</option>
               <option value="payment">Payment</option>
             </select>
           </label>
         </div>
-        <div class="staff-form__row staff-form__row--three">
+        <div class="staff-form__row">
           <label class="field">
             <span class="field__label">Days</span>
-            <input type="number" id="entry-days" min="0" max="31" step="0.5" value="1">
-          </label>
-          <label class="field">
-            <span class="field__label">Hours</span>
-            <input type="number" id="entry-hours" min="0" max="24" step="0.5" value="0">
+            <input type="number" id="entry-days" min="0" max="366" step="0.5" value="1">
           </label>
           <label class="field">
             <span class="field__label">Amount (₹)</span>
@@ -132,7 +129,7 @@
               <th scope="col">Date</th>
               <th scope="col">Worker</th>
               <th scope="col">Type</th>
-              <th scope="col">Days / hours</th>
+              <th scope="col">Days</th>
               <th scope="col" class="acc__num">Amount</th>
               <th scope="col" class="acc__num">Balance</th>
               <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -175,7 +172,6 @@
             <span class="field__label">Pay type</span>
             <select id="worker-pay-type">
               <option value="daily">Daily wage</option>
-              <option value="salaried">Salaried</option>
               <option value="monthly">Monthly wage</option>
             </select>
           </label>
@@ -234,7 +230,7 @@
       </div>
     </section>
 
-    <p class="dash__foot">A worker’s balance is earned minus paid. Daily work can fill the amount from the daily rate; monthly salary can fill from the monthly rate. Import a CSV exported from Odoo or enter rows here.</p>
+    <p class="dash__foot">A worker’s balance is wage minus payments, carried forward from previous months. Daily wage: days × daily rate. Monthly wage: the monthly amount. Import a CSV exported from Odoo or enter rows here.</p>
   </section>
 
   <div class="dash-loading" id="loading" hidden>
@@ -248,6 +244,6 @@
 </footer>
 
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/staff.js?v=4" defer></script>
+<script src="../../assets/staff.js?v=7" defer></script>
 </body>
 </html>
