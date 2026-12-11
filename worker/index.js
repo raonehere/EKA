@@ -11,6 +11,7 @@
  *   POST /booking/cancel      → guest cancels; the nights free up, advance is not refunded
  *
  *   GET  /owner/summary       → numbers for the owner dashboard
+ *   GET  /owner/availability  → free A-frame tents and people for one night
  *   GET  /owner/digest        → one WhatsApp-ready message about today
  *   POST /owner/status        → confirm or cancel a booking from the dashboard
  *   GET  /owner/screenshot    → open the guest's payment screenshot
@@ -72,6 +73,7 @@ export default {
       else if (path === '/booking/reschedule') res = await rescheduleBooking(request, env);
       else if (path === '/booking/cancel') res = await cancelBooking(request, env);
       else if (path === '/owner/summary' && request.method === 'GET') res = await ownerSummary(request, env);
+      else if (path === '/owner/availability' && request.method === 'GET') res = await ownerAvailability(request, env);
       else if (path === '/owner/digest' && request.method === 'GET') res = await ownerDigest(request, env);
       else if (path === '/owner/screenshot' && request.method === 'GET') res = await ownerScreenshot(request, env);
       else if (path === '/owner/status' && request.method === 'POST') res = await ownerStatus(request, env);
@@ -2039,6 +2041,37 @@ async function ownerSummary(request, env) {
   }
 }
 
+/** Free A-frame tents and the people staying on one night, for the dashboard. */
+async function ownerAvailability(request, env) {
+  if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
+  const date = clean(new URL(request.url).searchParams.get('date'), 10);
+  if (!isDate(date)) return json({ error: 'Pick a valid date.' }, 400);
+
+  try {
+    const total = units(env);
+    const bookings = await allBookings(env, date);
+    const onNight = bookings.filter(b => BLOCKS.includes(b.status) && b.checkIn <= date && date < b.checkOut);
+    // Rows the owner takes off sale have no guests; they only hold tents.
+    const stays = onNight.filter(b => b.type !== 'Blocked').sort((a, b) => a.name.localeCompare(b.name));
+    const blocks = onNight.filter(b => b.type === 'Blocked');
+    const tents = onNight.reduce((n, b) => n + b.tents, 0);
+    const guests = stays.reduce((n, b) => n + b.guests + b.childrenUnder10, 0);
+
+    return json({
+      date,
+      units: total,
+      tents,
+      free: Math.max(0, total - tents),
+      guests,
+      bookings: stays.map(slim),
+      blocks: blocks.map(b => ({ reference: b.reference, tents: b.tents, notes: b.notes }))
+    });
+  } catch (err) {
+    console.error('owner availability failed', err);
+    return json({ error: 'Could not read Notion. Check NOTION_TOKEN and NOTION_DB.' }, 502);
+  }
+}
+
 /** One message the property manager can read on a phone, no jargon. */
 function digestText(s) {
   const lines = [];
@@ -2233,6 +2266,25 @@ async function ownerUpdate(request, env) {
   let nextTotal = b.total;
   let totalSet = b.total > 0;
   let nextPaid = b.fullyPaid;
+  let nextGuests = b.guests;
+  let nextCheckOut = b.checkOut;
+
+  if ('guests' in body) {
+    nextGuests = Math.round(Number(body.guests));
+    if (!(nextGuests >= 1 && nextGuests <= 999)) {
+      return json({ error: 'Number of people must be between 1 and 999.' }, 400);
+    }
+    props[C.guests] = { number: nextGuests };
+  }
+
+  if ('nights' in body) {
+    const n = Math.round(Number(body.nights));
+    if (!(n >= 1 && n <= 60)) return json({ error: 'Nights must be between 1 and 60.' }, 400);
+    if (!b.checkIn) return json({ error: 'That booking has no check-in date.' }, 400);
+    nextCheckOut = addDays(b.checkIn, n);
+    props[C.checkOut] = { date: { start: nextCheckOut } };
+    props[C.lastChange] = { date: { start: todayIST() } };
+  }
 
   if ('tents' in body) {
     nextTents = Math.floor(Number(body.tents));
@@ -2271,6 +2323,19 @@ async function ownerUpdate(request, env) {
   const balance = totalSet ? Math.max(0, nextTotal - nextAdvance) : null;
   props[C.balance] = { number: balance };
 
+  // Longer stays or more A-frame tents must still fit the nights around them.
+  if (('nights' in body || 'tents' in body) && b.checkIn && nextCheckOut > b.checkIn && BLOCKS.includes(b.status)) {
+    const total = units(env);
+    const stays = await loadStays(env, b.checkIn, nextCheckOut, page.id);
+    const free = computeNights(stays, b.checkIn, nextCheckOut, total);
+    for (let d = b.checkIn; d < nextCheckOut; d = addDays(d, 1)) {
+      const left = free[d] ?? 0;
+      if (left < nextTents) {
+        return json({ error: `Only ${left} A-frame tent${left === 1 ? '' : 's'} free on ${prettyDate(d)}.` }, 409);
+      }
+    }
+  }
+
   try { await patchPage(env, page.id, props); }
   catch (err) {
     console.error('owner update failed', err);
@@ -2280,6 +2345,9 @@ async function ownerUpdate(request, env) {
   return json({
     ok: true, reference,
     tents: nextTents, advance: nextAdvance, fullyPaid: nextPaid,
+    guests: nextGuests,
+    nights: b.checkIn ? nightsBetween(b.checkIn, nextCheckOut) : b.nights,
+    checkOut: nextCheckOut,
     total: nextTotal, balance
   });
 }
@@ -2326,6 +2394,7 @@ async function ownerBlock(request, env) {
   const checkIn = clean(body.checkIn, 10);
   const checkOut = clean(body.checkOut, 10);
   const tents = Math.floor(Number(body.tents));
+  const people = Math.round(Number(body.people) || 0);
   const note = clean(body.note, 80);
 
   if (!isDate(checkIn) || !isDate(checkOut) || checkOut <= checkIn) {
@@ -2333,6 +2402,9 @@ async function ownerBlock(request, env) {
   }
   if (!(tents >= 1 && tents <= units(env))) {
     return json({ error: `A-frame tents must be between 1 and ${units(env)}.` }, 400);
+  }
+  if (!(people >= 0 && people <= 999)) {
+    return json({ error: 'People must be between 0 and 999.' }, 400);
   }
 
   const reference = `BLK-${checkIn.slice(2).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X')}`;
@@ -2343,7 +2415,7 @@ async function ownerBlock(request, env) {
       [C.reference]: { rich_text: [{ text: { content: reference } }] },
       [C.checkIn]: { date: { start: checkIn } },
       [C.checkOut]: { date: { start: checkOut } },
-      [C.guests]: { number: 0 },
+      [C.guests]: { number: people },
       [C.tents]: { number: tents },
       [C.status]: { select: { name: 'Confirmed' } },
       [C.type]: { select: { name: 'Blocked' } },
@@ -2355,7 +2427,7 @@ async function ownerBlock(request, env) {
     console.error('owner block failed', err);
     return json({ error: 'Notion rejected that block.' }, 502);
   }
-  return json({ ok: true, reference, checkIn, checkOut, tents });
+  return json({ ok: true, reference, checkIn, checkOut, tents, people });
 }
 
 /* ------------------------------------------------------------------ health */
