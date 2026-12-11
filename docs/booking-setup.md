@@ -350,8 +350,9 @@ What it shows:
 | Advance received | money you have marked `Confirmed` |
 | Waiting for you | money sitting in `Payment review`, plus unpaid forms |
 | Insights | people who arrived in the last three months, month by month |
-| Occupancy | seven months, nights sold ÷ (11 tents × nights in month) |
-| Next 30 days | every booking with **Confirm** and **Cancel** buttons, an editable total and a screenshot link |
+| Availability | pick any date to see how many A-frame tents are free, the people staying and each booking on that night |
+| Reduce availability | take A-frame tents off sale for a date range, with an optional people count and a note |
+| Next 30 days | every booking with **Confirm** and **Cancel** buttons, editable nights, people, A-frame tents, advance and total, and a screenshot link |
 | Totals | bookings, guests, tents, advance, total, balance and fully-paid count for the rows shown |
 | Send today's update | the message for the property manager (see section 9) |
 

@@ -22,7 +22,8 @@
     kpiOut: $('#kpi-out'), kpiOutNote: $('#kpi-out-note'),
     kpiConfirmed: $('#kpi-confirmed'), kpiReview: $('#kpi-review'), kpiReviewNote: $('#kpi-review-note'),
     insights: $('#insights'), insightsNote: $('#insights-note'),
-    bars: $('#bars'), arrivals: $('#arrivals'), departures: $('#departures'),
+    availDate: $('#avail-date'), availValue: $('#avail-value'), availSub: $('#avail-sub'), availPeople: $('#avail-people'),
+    arrivals: $('#arrivals'), departures: $('#departures'),
     digest: $('#digest'), digestCopy: $('#digest-copy'), digestSend: $('#digest-send'), digestNote: $('#digest-note'),
     rows: $('#rows'), upcomingNote: $('#upcoming-note'), filter: $('#filter-status'),
     sumBookings: $('#sum-bookings'), sumGuests: $('#sum-guests'), sumTents: $('#sum-tents'),
@@ -31,7 +32,7 @@
     pickAll: $('#pick-all'), bulkbar: $('#bulkbar'), bulkCount: $('#bulk-count'),
     bulkPaid: $('#bulk-paid'), bulkClear: $('#bulk-clear'),
     blockForm: $('#block-form'), blockIn: $('#block-in'), blockOut: $('#block-out'),
-    blockTents: $('#block-tents'), blockNote: $('#block-note'),
+    blockTents: $('#block-tents'), blockPeople: $('#block-people'), blockNote: $('#block-note'),
     blockSubmit: $('#block-submit'), blockMsg: $('#block-msg')
   };
 
@@ -52,6 +53,10 @@
 
   function nights(a, b) {
     return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  }
+
+  function addDaysISO(date, n) {
+    return new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   }
 
   function waLink(phone, text) {
@@ -150,7 +155,6 @@
     el.kpiReviewNote.textContent = data.money.pending ? rupees(data.money.pending) + ' not paid yet' : 'nothing unpaid';
 
     paintInsights(data.insights);
-    paintBars(data.months);
     paintPeople(el.arrivals, data.todayArrivals, 'Nobody arriving today.');
     paintPeople(el.departures, data.todayDepartures, 'Nobody leaving today.');
     paintRows(data.upcoming);
@@ -158,6 +162,9 @@
     el.upcomingNote.textContent = data.changes.today
       ? data.changes.today + ' date change' + (data.changes.today === 1 ? '' : 's') + ' made today'
       : 'No date changes today';
+
+    if (!el.availDate.value) el.availDate.value = data.today;
+    loadAvailability();
 
     loadDigest();
   }
@@ -187,21 +194,6 @@
       '<p class="insight__note">people arrived</p>';
     el.insights.appendChild(total);
     el.insightsNote.textContent = 'People who arrived, by check-in month.';
-  }
-
-  function paintBars(months) {
-    el.bars.innerHTML = '';
-    months.forEach(function (m) {
-      var pct = Math.max(0, Math.min(100, m.occupancy));
-      var item = document.createElement('div');
-      item.className = 'bar';
-      item.innerHTML =
-        '<div class="bar__track"><span class="bar__fill" style="height:' + pct + '%"></span></div>' +
-        '<p class="bar__pct">' + m.occupancy + '%</p>' +
-        '<p class="bar__label">' + m.label + '</p>' +
-        '<p class="bar__sub">' + m.bookings + ' booked' + (m.cancelled ? ' · ' + m.cancelled + ' cancelled' : '') + '</p>';
-      el.bars.appendChild(item);
-    });
   }
 
   function paintPeople(list, items, emptyText) {
@@ -360,11 +352,11 @@
       row.innerHTML =
         '<td class="cell__pick" data-label=""><input type="checkbox" class="pick" data-pick="' + escapeHTML(b.reference) + '"' + checked +
           ' aria-label="Select ' + escapeHTML(b.name || 'this booking') + '"></td>' +
-        '<td data-label="Dates"><span class="cell__strong">' + shortDay(b.checkIn) + ' → ' + shortDay(b.checkOut) + '</span>' +
-          '<span class="cell__sub">' + nights(b.checkIn, b.checkOut) + ' nights</span></td>' +
+        '<td data-label="Dates"><span class="cell__strong" data-dates="' + escapeHTML(b.reference) + '">' + shortDay(b.checkIn) + ' → ' + shortDay(b.checkOut) + '</span>' +
+          '<span class="cell__edit cell__sub"><input type="number" min="1" max="60" step="1" inputmode="numeric" value="' + (b.nights || nights(b.checkIn, b.checkOut)) + '" data-nights="' + escapeHTML(b.reference) + '" aria-label="Nights for ' + escapeHTML(b.name || 'this booking') + '"><span>nights</span></span></td>' +
         '<td data-label="Guest"><span class="cell__strong">' + escapeHTML(b.name || '') + '</span>' +
-          '<span class="cell__sub">' + b.guests + (b.guests === 1 ? ' guest' : ' guests') +
-          (b.children ? ' + ' + b.children + ' children' : '') + ' · ' + typeTag(b) + '</span></td>' +
+          '<span class="cell__edit cell__sub"><input type="number" min="1" max="999" step="1" inputmode="numeric" value="' + b.guests + '" data-guests="' + escapeHTML(b.reference) + '" aria-label="People for ' + escapeHTML(b.name || 'this booking') + '"><span data-guests-label="' + escapeHTML(b.reference) + '">people' + (b.children ? ' + ' + b.children + ' children' : '') + '</span></span>' +
+          '<span class="cell__sub">' + typeTag(b) + '</span></td>' +
         '<td data-label="A-frame tents"><span class="cell__edit">' +
           '<input type="number" min="1" max="' + (state.data ? state.data.units : 11) + '" step="1" inputmode="numeric"' +
           ' value="' + b.tents + '" data-tents="' + escapeHTML(b.reference) + '"' +
@@ -484,12 +476,31 @@
       if (label) label.textContent = b.fullyPaid ? 'Paid' : 'No';
     }
 
-    var msg = waLink(b.phone, guestMessage(b));
-    if (msg) {
-      var links = document.querySelectorAll('[data-wa="' + b.reference + '"]');
-      for (var i = 0; i < links.length; i++) links[i].setAttribute('href', msg);
-    }
+    refreshWa(b);
     updateSums();
+  }
+
+  /* Keeps the WhatsApp links on a row in step with the latest details. */
+  function refreshWa(b) {
+    var msg = waLink(b.phone, guestMessage(b));
+    if (!msg) return;
+    var links = document.querySelectorAll('[data-wa="' + b.reference + '"]');
+    for (var i = 0; i < links.length; i++) links[i].setAttribute('href', msg);
+  }
+
+  /* Redraws the dates cell after a nights edit. */
+  function paintRowDates(b) {
+    var head = el.rows.querySelector('[data-dates="' + b.reference + '"]');
+    if (head) head.textContent = shortDay(b.checkIn) + ' → ' + shortDay(b.checkOut);
+    var n = el.rows.querySelector('input[data-nights="' + b.reference + '"]');
+    if (n) n.value = b.nights || nights(b.checkIn, b.checkOut);
+    refreshWa(b);
+  }
+
+  /* Keeps the "people + children" label next to the guest count current. */
+  function paintRowGuests(b) {
+    var label = el.rows.querySelector('[data-guests-label="' + b.reference + '"]');
+    if (label) label.textContent = 'people' + (b.children ? ' + ' + b.children + ' children' : '');
   }
 
   function postBooking(path, payload) {
@@ -609,15 +620,84 @@
     if (DEMO) {
       b.tents = tents;
       updateSums();
+      loadAvailability();
       return;
     }
 
     input.disabled = true;
     postBooking('/owner/update', { reference: b.reference, tents: tents })
-      .then(function (body) { b.tents = Number(body.tents) || tents; updateSums(); })
+      .then(function (body) { b.tents = Number(body.tents) || tents; updateSums(); loadAvailability(); })
       .catch(function (err) {
         window.alert(err.message);
         input.value = b.tents;
+      })
+      .then(function () { input.disabled = false; });
+  }
+
+  function saveGuests(input, b) {
+    var guests = Math.round(Number(input.value));
+    if (!(guests >= 1 && guests <= 999)) {
+      window.alert('Number of people must be between 1 and 999.');
+      input.value = b.guests;
+      return;
+    }
+    input.value = guests;
+
+    if (DEMO) {
+      b.guests = guests;
+      refreshWa(b);
+      paintRowGuests(b);
+      updateSums();
+      loadAvailability();
+      return;
+    }
+
+    input.disabled = true;
+    postBooking('/owner/update', { reference: b.reference, guests: guests })
+      .then(function (body) {
+        b.guests = Number(body.guests) || guests;
+        input.value = b.guests;
+        refreshWa(b);
+        paintRowGuests(b);
+        updateSums();
+        loadAvailability();
+      })
+      .catch(function (err) {
+        window.alert(err.message);
+        input.value = b.guests;
+      })
+      .then(function () { input.disabled = false; });
+  }
+
+  function saveNights(input, b) {
+    var n = Math.round(Number(input.value));
+    if (!(n >= 1 && n <= 60)) {
+      window.alert('Nights must be between 1 and 60.');
+      input.value = b.nights || nights(b.checkIn, b.checkOut);
+      return;
+    }
+    input.value = n;
+
+    if (DEMO) {
+      b.nights = n;
+      b.checkOut = addDaysISO(b.checkIn, n);
+      paintRowDates(b);
+      loadAvailability();
+      return;
+    }
+
+    input.disabled = true;
+    postBooking('/owner/update', { reference: b.reference, nights: n })
+      .then(function (body) {
+        b.nights = Number(body.nights) || n;
+        b.checkOut = body.checkOut || addDaysISO(b.checkIn, b.nights);
+        input.value = b.nights;
+        paintRowDates(b);
+        loadAvailability();
+      })
+      .catch(function (err) {
+        window.alert(err.message);
+        input.value = b.nights || nights(b.checkIn, b.checkOut);
       })
       .then(function () { input.disabled = false; });
   }
@@ -656,7 +736,8 @@
     }
 
     var reference = input.getAttribute('data-price') || input.getAttribute('data-advance') ||
-      input.getAttribute('data-tents') || input.getAttribute('data-paid') || input.getAttribute('data-total-edit');
+      input.getAttribute('data-tents') || input.getAttribute('data-paid') || input.getAttribute('data-total-edit') ||
+      input.getAttribute('data-nights') || input.getAttribute('data-guests');
     if (!reference) return;
     var b = findBooking(reference);
     if (!b) return;
@@ -666,6 +747,8 @@
     else if (input.hasAttribute('data-tents')) saveTents(input, b);
     else if (input.hasAttribute('data-paid')) savePaid(input, b);
     else if (input.hasAttribute('data-total-edit')) saveTotal(input, b);
+    else if (input.hasAttribute('data-nights')) saveNights(input, b);
+    else if (input.hasAttribute('data-guests')) saveGuests(input, b);
   });
 
   if (el.pickAll) {
@@ -721,6 +804,81 @@
     });
   }
 
+  /* ---------------- availability for a date ------------------------------- */
+
+  function loadAvailability() {
+    var date = el.availDate.value;
+    if (!date) return;
+    if (DEMO) { paintAvailability(demoAvailability(date)); return; }
+    get('/owner/availability?date=' + encodeURIComponent(date))
+      .then(paintAvailability)
+      .catch(function () {
+        el.availValue.textContent = '—';
+        el.availSub.textContent = 'Could not read availability. Refresh to try again.';
+        el.availPeople.innerHTML = '';
+      });
+  }
+
+  function paintAvailability(a) {
+    var blocks = a.blocks || [];
+    var offSale = blocks.reduce(function (n, b) { return n + (Number(b.tents) || 0); }, 0);
+
+    el.availDate.value = a.date;
+    el.availValue.textContent = a.free + ' of ' + a.units + ' tents free';
+    el.availSub.textContent = a.tents + (a.tents === 1 ? ' tent' : ' tents') + ' booked · ' +
+      a.guests + (a.guests === 1 ? ' person' : ' people') +
+      (offSale ? ' · ' + offSale + (offSale === 1 ? ' tent' : ' tents') + ' off sale' : '');
+
+    var list = el.availPeople;
+    list.innerHTML = '';
+    if (!a.bookings || !a.bookings.length) {
+      var empty = document.createElement('li');
+      empty.className = 'people__empty';
+      empty.textContent = 'Nobody staying that night.';
+      list.appendChild(empty);
+    }
+    (a.bookings || []).forEach(function (b) {
+      var item = document.createElement('li');
+      item.className = 'person';
+      var link = waLink(b.phone, 'Hi ' + (b.name || '') + ', this is EKA Forest.');
+      item.innerHTML =
+        '<span class="person__name">' + escapeHTML(b.name || '') + '</span>' +
+        '<span class="person__meta">' + b.guests + (b.guests === 1 ? ' person' : ' people') +
+        (b.children ? ' + ' + b.children + ' children' : '') +
+        ' · ' + b.tents + ' tent' + (b.tents === 1 ? '' : 's') +
+        ' · ' + escapeHTML(b.reference) + '</span>' +
+        (link ? '<a class="person__wa" href="' + link + '" target="_blank" rel="noopener">WhatsApp</a>' : '');
+      list.appendChild(item);
+    });
+    blocks.forEach(function (b) {
+      var item = document.createElement('li');
+      item.className = 'person person--block';
+      item.innerHTML =
+        '<span class="person__name">Off sale</span>' +
+        '<span class="person__meta">' + b.tents + ' tent' + (b.tents === 1 ? '' : 's') + ' held' +
+        (b.notes ? ' · ' + escapeHTML(b.notes) : '') + '</span>';
+      list.appendChild(item);
+    });
+  }
+
+  if (el.availDate) el.availDate.addEventListener('change', function () {
+    if (el.availDate.value) loadAvailability();
+  });
+
+  function demoAvailability(date) {
+    var data = state.data || { units: 11, upcoming: [] };
+    var list = (data.upcoming || []).filter(function (b) {
+      return b.status === 'Confirmed' || b.status === 'Payment review';
+    }).filter(function (b) { return b.checkIn <= date && date < b.checkOut; });
+    var tents = list.reduce(function (n, b) { return n + (Number(b.tents) || 0); }, 0);
+    var people = list.reduce(function (n, b) { return n + (Number(b.guests) || 0) + (Number(b.children) || 0); }, 0);
+    return {
+      date: date, units: data.units, tents: tents,
+      free: Math.max(0, data.units - tents), guests: people,
+      bookings: list
+    };
+  }
+
   /* ---------------- reduce availability ----------------------------------- */
 
   el.blockForm.addEventListener('submit', function (e) {
@@ -729,6 +887,7 @@
     var checkIn = el.blockIn.value;
     var checkOut = el.blockOut.value;
     var tents = Number(el.blockTents.value);
+    var people = Math.round(Number(el.blockPeople.value) || 0);
     var note = el.blockNote.value.trim();
 
     if (!checkIn || !checkOut || checkOut <= checkIn) {
@@ -736,6 +895,9 @@
     }
     if (!(tents >= 1 && tents <= (state.data ? state.data.units : 99))) {
       return paintBlockMsg('Enter how many A-frame tents to take off sale.', true);
+    }
+    if (!(people >= 0 && people <= 999)) {
+      return paintBlockMsg('Enter the number of people, or 0 if none.', true);
     }
 
     if (DEMO) {
@@ -748,7 +910,7 @@
     fetch(API + '/owner/block?k=' + encodeURIComponent(state.key), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ checkIn: checkIn, checkOut: checkOut, tents: tents, note: note })
+      body: JSON.stringify({ checkIn: checkIn, checkOut: checkOut, tents: tents, people: people, note: note })
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (body) {
         if (!res.ok) throw new Error(body.error || 'Could not save that block.');
@@ -757,7 +919,9 @@
     }).then(function () {
       el.blockForm.reset();
       el.blockTents.value = '1';
-      paintBlockMsg('Done. ' + tents + ' A-frame tent' + (tents === 1 ? '' : 's') + ' off sale for ' + shortDay(checkIn) + ' → ' + shortDay(checkOut) + '.', false);
+      el.blockPeople.value = '0';
+      paintBlockMsg('Done. ' + tents + ' A-frame tent' + (tents === 1 ? '' : 's') +
+        (people ? ' for ' + people + ' people' : '') + ' off sale for ' + shortDay(checkIn) + ' → ' + shortDay(checkOut) + '.', false);
       load();
     }).catch(function (err) {
       paintBlockMsg(err.message, true);

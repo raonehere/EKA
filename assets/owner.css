@@ -61,26 +61,24 @@
 .panel__text{margin:0 0 10px;font-size:13.5px;line-height:21px}
 .twocol{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 
-/* ---------------- occupancy bars ---------------- */
-.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;align-items:end}
-.bar{text-align:center}
-.bar__track{
-  position:relative;height:120px;border-radius:8px;overflow:hidden;
-  background:rgba(101,67,48,.1);border:1px solid rgba(101,67,48,.18);
-  display:flex;align-items:flex-end;
-}
-.bar__fill{
-  display:block;width:100%;background:linear-gradient(180deg,rgba(64,94,61,.85),rgba(64,94,61,.55));
-  border-radius:6px 6px 0 0;transition:height .5s ease;
-}
-.bar__pct{margin:8px 0 0;font:400 17px/1 var(--f-head);letter-spacing:.04em;color:var(--brown)}
-.bar__label{margin:4px 0 0;font:400 11px/1.4 var(--f-head);letter-spacing:.1em;text-transform:uppercase;opacity:.75}
-.bar__sub{margin:2px 0 0;font-size:10.5px;line-height:15px;opacity:.6}
+/* ---------------- availability ---------------- */
+.avail{display:flex;flex-wrap:wrap;align-items:flex-end;gap:24px}
+.avail__date{max-width:210px}
+.avail__value{margin:0;font:400 30px/1.1 var(--f-head);letter-spacing:.03em;color:var(--brown)}
+.avail__sub{margin:4px 0 0;font-size:12.5px;line-height:18px;opacity:.72}
+.avail__people{margin-top:16px}
+
+/* ---------------- reduce availability ---------------- */
+.blockform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.blockform .btn{grid-column:1/-1;justify-self:start;margin-top:4px}
+.blockform__note{grid-column:span 2}
+@media (max-width:760px){.blockform__note{grid-column:1/-1}}
 
 /* ---------------- people ---------------- */
 .people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .people__empty{margin:0;font-size:13px;opacity:.6}
 .person{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:rgba(101,67,48,.07)}
+.person--block{background:rgba(156,120,53,.09);border:1px dashed rgba(101,67,48,.28)}
 .person__name{font:400 15px/20px var(--f-head);letter-spacing:.05em;text-transform:uppercase;color:var(--brown)}
 .person__meta{font-size:12px;line-height:18px;opacity:.75}
 .person__wa{font-size:12px;text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
@@ -229,8 +227,6 @@ tr.is-paid [data-label="Balance"]{opacity:.55}
   .dash__head .h1{font-size:30px;line-height:36px}
   .gate .h1{font-size:30px;line-height:36px}
   .twocol{grid-template-columns:1fr;gap:20px}
-  .bars{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .bar__track{height:90px}
   .panel{padding:18px 16px 20px}
 }
 @media (max-width:700px){
@@ -258,7 +254,6 @@ tr.is-paid [data-label="Balance"]{opacity:.55}
 
 @media (max-width:560px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .bar__sub{display:none}
   .digest__actions{flex-direction:column;align-items:stretch}
   .digest__actions .btn{text-align:center;justify-content:center}
 }
