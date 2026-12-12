@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=15">
+<link rel="stylesheet" href="../../assets/book.css?v=16">
 </head>
 <body>
 
@@ -48,6 +48,18 @@
     <p><span aria-hidden="true">03</span> Add your details</p>
     <p><span aria-hidden="true">04</span> Review &amp; reserve</p>
   </div>
+
+  <section class="resume" id="pay-resume" hidden aria-labelledby="pay-resume-title">
+    <div class="resume__body">
+      <p class="resume__label" id="pay-resume-title">Payment pending</p>
+      <p class="resume__text"><strong id="resume-ref"></strong> · <span id="resume-dates"></span> · <span id="resume-amount"></span> advance</p>
+      <p class="resume__hint">Your details are saved on this phone. Finish the UPI payment and upload the screenshot to claim your dates.</p>
+    </div>
+    <div class="resume__actions">
+      <button class="btn btn--small" type="button" id="resume-pay">Finish payment</button>
+      <button class="linkbtn" type="button" id="resume-clear">Start over</button>
+    </div>
+  </section>
 
   <section class="inclusions" aria-labelledby="inclusions-title">
     <h2 class="inclusions__title" id="inclusions-title">Your stay includes</h2>
@@ -412,6 +424,13 @@
     <h2 class="h2" id="pay-title">Pay your advance by UPI</h2>
     <p class="paypanel__lead">Pay with the UPI app or UPI ID below, then upload a screenshot. We'll check it by hand and confirm on WhatsApp.</p>
 
+    <ol class="paypanel__guide" aria-label="How to pay">
+      <li><span aria-hidden="true">1</span> Pay the advance in your UPI app</li>
+      <li><span aria-hidden="true">2</span> Screenshot the receipt</li>
+      <li><span aria-hidden="true">3</span> Come back and upload it below</li>
+    </ol>
+    <p class="paypanel__saved">Switching apps is fine. This reference is saved on this phone, so if the page reloads use “Finish payment” to come back here.</p>
+
     <div class="paypanel__grid">
       <div class="paypanel__qrbox">
         <div class="paypanel__qr" id="pay-qr" aria-label="UPI QR code for the advance"></div>
@@ -441,6 +460,7 @@
       <label class="paypanel__drop" for="pay-file">
         <span class="paypanel__drop-title">Upload payment screenshot <span class="field__req">(required)</span></span>
         <span class="paypanel__drop-note" id="pay-file-name">PNG, JPG or PDF · under 8 MB</span>
+        <img class="paypanel__preview" id="pay-preview" alt="Selected payment screenshot" hidden>
         <input id="pay-file" name="file" type="file" accept="image/*,application/pdf">
       </label>
 
@@ -466,7 +486,7 @@
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=7"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=18" defer></script>
+<script src="../../assets/book.js?v=19" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

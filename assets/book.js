@@ -126,7 +126,14 @@
     payError: $('#pay-error'),
     payUpload: $('#pay-upload'),
     payLater: $('#pay-later'),
-    payClose: $('#pay-close')
+    payClose: $('#pay-close'),
+    payPreview: $('#pay-preview'),
+    resume: $('#pay-resume'),
+    resumeRef: $('#resume-ref'),
+    resumeDates: $('#resume-dates'),
+    resumeAmount: $('#resume-amount'),
+    resumePay: $('#resume-pay'),
+    resumeClear: $('#resume-clear')
   };
 
   if (!el.grid) return;
@@ -330,6 +337,7 @@
     state.visitType = type;
     if (!state.paid) {
       state.order = null;
+      pendingClear();
       el.payBtn.disabled = false;
     }
     setError('visitType', '');
@@ -402,6 +410,7 @@
     state.focusDate = date;
     state.order = null;
     state.paid = false;
+    pendingClear();
     el.payBtn.disabled = false;
     render();
     updateSummary();
@@ -479,7 +488,7 @@
 
   function validateStay(showHint) {
     if (!state.start) {
-      el.capacity.textContent = 'Pick how many are coming above, then choose your nights.';
+      el.capacity.textContent = 'Tap your check-in date, then your check-out date on the calendar.';
       el.capacity.className = 'book__capacity';
       return false;
     }
@@ -705,6 +714,82 @@
     };
   }
 
+  /* ---------------- pending payment saved on the phone ------------------- */
+  var PENDING_KEY = 'eka-pending-payment-v1';
+  var PENDING_MAX_AGE = 72 * 3600 * 1000;
+
+  /* Guests often leave the browser to pay in a UPI app, and phones sometimes
+     reload the tab when they come back. The order is saved so the payment
+     panel can be reopened without booking twice. */
+  function pendingRead() {
+    try {
+      var raw = localStorage.getItem(PENDING_KEY);
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (!p || !p.order || !p.order.reference || !p.start || !p.end) return null;
+      if (!(Date.now() - (p.savedAt || 0) < PENDING_MAX_AGE) || p.start < TODAY) {
+        pendingClear();
+        return null;
+      }
+      return p;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function pendingSave() {
+    if (DEMO || !state.order || state.paid || state.order.large) return;
+    try {
+      localStorage.setItem(PENDING_KEY, JSON.stringify({
+        savedAt: Date.now(),
+        start: state.start,
+        end: state.end,
+        adults: paying(),
+        children: under10(),
+        visitType: state.visitType,
+        order: {
+          reference: state.order.reference,
+          token: state.order.token || '',
+          manageUrl: state.order.manageUrl || '',
+          amount: state.order.amount || advanceDue(),
+          upi: state.order.upi || null
+        }
+      }));
+    } catch (e) {}
+  }
+
+  function pendingClear() {
+    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+    if (el.resume) el.resume.hidden = true;
+  }
+
+  function restorePending(p) {
+    state.order = p.order;
+    state.paid = false;
+    state.start = p.start;
+    state.end = p.end;
+    state.visitType = p.visitType || '';
+    if (p.adults) el.adults.value = String(p.adults);
+    if (typeof p.children === 'number') el.children.value = String(p.children);
+    if (p.visitType) {
+      Array.prototype.forEach.call(el.visitRadios, function (r) {
+        r.checked = r.value === p.visitType;
+      });
+    }
+    var d = parse(p.start);
+    state.viewY = d.getFullYear();
+    state.viewM = d.getMonth();
+    state.focusDate = p.start;
+  }
+
+  function renderResume(p) {
+    if (!el.resume) return;
+    el.resumeRef.textContent = p.order.reference;
+    el.resumeDates.textContent = fmtShort(p.start) + ' → ' + fmtShort(p.end);
+    el.resumeAmount.textContent = rupees(p.order.amount || advanceDue());
+    el.resume.hidden = false;
+  }
+
   /* ---------------- payment panel ----------------------------------------- */
   function showPayPanel() {
     var order = state.order;
@@ -723,14 +808,23 @@
     el.payError.textContent = '';
     el.payFileName.textContent = 'PNG, JPG or PDF · under 8 MB';
     el.payFile.value = '';
+    paintPayPreview(null);
+    if (el.resume) el.resume.hidden = true;
 
+    pendingSave();
     renderQr(link);
 
     el.payTag.textContent = 'Pay to confirm';
     el.payTag.style.background = '#a55a1c';
     el.payPanel.hidden = false;
     document.body.classList.add('is-locked');
-    setTimeout(function () { el.payUpload.focus({ preventScroll: true }); }, 40);
+
+    setTimeout(function () {
+      var phone = typeof window.matchMedia === 'function' && window.matchMedia('(max-width:640px)').matches;
+      var target = phone && !el.payApp.hidden ? el.payApp : el.payUpload;
+      if (target) target.focus({ preventScroll: true });
+      if (phone) el.payPanel.scrollTop = 0;
+    }, 40);
   }
 
   function closePayPanel() {
@@ -741,6 +835,9 @@
       hint('Your dates are not blocked yet. Pay ' + rupees(advanceDue()) +
         ' by UPI and upload the screenshot to claim them.', 'warn');
       el.payBtn.focus();
+      pendingSave();
+      var p = pendingRead();
+      if (p) renderResume(p);
     }
   }
 
@@ -776,6 +873,22 @@
     }
   }
 
+  /* Shows a small preview of the chosen screenshot so it can be checked before sending. */
+  function paintPayPreview(file) {
+    if (!el.payPreview) return;
+    if (el.payPreview.src) {
+      try { URL.revokeObjectURL(el.payPreview.src); } catch (e) {}
+    }
+    el.payPreview.removeAttribute('src');
+    el.payPreview.hidden = true;
+    if (file && /^image\//.test(file.type)) {
+      try {
+        el.payPreview.src = URL.createObjectURL(file);
+        el.payPreview.hidden = false;
+      } catch (e) {}
+    }
+  }
+
   async function uploadScreenshot(e) {
     e.preventDefault();
     if (state.busy || !state.order) return;
@@ -795,6 +908,7 @@
       if (DEMO) {
         await new Promise(function (r) { setTimeout(r, 900); });
         state.paid = true;
+        pendingClear();
         el.payPanel.hidden = true;
         confirmScreen({ reference: state.order.reference, preview: true, manageUrl: '' });
         return;
@@ -810,6 +924,7 @@
       if (!res.ok) throw new Error(body.error || 'We could not store the screenshot.');
 
       state.paid = true;
+      pendingClear();
       el.payPanel.hidden = true;
       confirmScreen({
         reference: body.reference || state.order.reference,
@@ -882,6 +997,7 @@
       confirmScreen({ reference: state.order.reference, preview: false, large: true, manageUrl: state.order.manageUrl || '' });
       return;
     }
+    pendingSave();
     showPayPanel();
   }
 
@@ -1088,6 +1204,7 @@
       el.payFileName.textContent = f
         ? f.name + ' · ' + Math.max(1, Math.round(f.size / 1024)) + ' KB'
         : 'PNG, JPG or PDF · under 8 MB';
+      paintPayPreview(f);
       payError('');
     });
 
@@ -1110,6 +1227,46 @@
     });
   }
 
+  /* ---------------- resume a pending payment ----------------------------- */
+  if (el.resumePay) {
+    el.resumePay.addEventListener('click', function () {
+      if (!state.order) return;
+      showPayPanel();
+    });
+  }
+
+  if (el.resumeClear) {
+    el.resumeClear.addEventListener('click', function () {
+      pendingClear();
+      state.order = null;
+      state.paid = false;
+      state.start = null;
+      state.end = null;
+      el.payBtn.disabled = false;
+      el.payLabel.textContent = 'Reserve these dates';
+      showStep(1);
+      updateSummary();
+      render();
+      validateStay(false);
+      hint('Started over. Pick your guests and nights when you are ready.');
+      var top = el.form.getBoundingClientRect().top + window.pageYOffset - 24;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    });
+  }
+
+  /* Coming back from the UPI app: put the upload box in front of the guest. */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (!el.payPanel || el.payPanel.hidden) return;
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width:640px)').matches) return;
+    if (el.payFile.files && el.payFile.files[0]) return;
+    var drop = el.payFile.closest ? el.payFile.closest('.paypanel__drop') : null;
+    if (!drop) return;
+    drop.classList.add('is-back');
+    try { drop.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    setTimeout(function () { drop.classList.remove('is-back'); }, 2200);
+  });
+
   /* ---------------- boot ------------------------------------------------ */
   (function boot() {
     var now = new Date();
@@ -1124,11 +1281,15 @@
       if (demoNote) demoNote.hidden = false;
     }
 
+    var pending = pendingRead();
+    if (pending) restorePending(pending);
+
     el.month.textContent = monthName(state.viewY, state.viewM);
     showStep(1);
     updateSummary();
     validateStay(false);
     loadAvailability();
+    if (pending) renderResume(pending);
   })();
 
 })();
