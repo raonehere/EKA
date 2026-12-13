@@ -62,7 +62,7 @@
     order: null,
     paid: false,
     busy: false,
-    visitType: ''
+    visitType: 'regular'
   };
 
   /* ---------------- elements -------------------------------------------- */
@@ -91,6 +91,7 @@
     adults: $('#adults'),
     children: $('#children'),
     capacity: $('#capacity-note'),
+    quote: $('#stay-quote'),
     payBtn: $('#pay-btn'),
     payLabel: $('#pay-btn-label'),
     name: $('#name'),
@@ -462,6 +463,24 @@
       el.advanceDue.textContent = '–';
     }
 
+    // Running quote on the dates screen, so the price is there before details.
+    if (el.quote) {
+      if (!hasRange) {
+        el.quote.hidden = true;
+      } else {
+        var bits = [plural(n, 'night'), guestLine()];
+        if (isLarge()) {
+          bits.push('price on WhatsApp');
+        } else {
+          bits.push(regular ? rupees(priceFor(n).total) + ' total' : 'total on WhatsApp');
+          var adv = advanceDue();
+          bits.push(adv ? rupees(adv) + ' advance' : 'advance on WhatsApp');
+        }
+        el.quote.textContent = bits.join(' · ');
+        el.quote.hidden = false;
+      }
+    }
+
     el.payLabel.textContent = (state.order && !state.paid) ? 'Finish payment' : 'Reserve these dates';
   }
 
@@ -593,7 +612,7 @@
   function goNext() {
     var bad = checkStep(step);
     if (bad) { focusField(bad); return; }
-    showStep(Math.min(4, step + 1));
+    showStep(Math.min(3, step + 1));
     var top = el.form.getBoundingClientRect().top + window.pageYOffset - 24;
     window.scrollTo({ top: top, behavior: 'smooth' });
   }
@@ -768,7 +787,7 @@
     state.paid = false;
     state.start = p.start;
     state.end = p.end;
-    state.visitType = p.visitType || '';
+    state.visitType = p.visitType || 'regular';
     if (p.adults) el.adults.value = String(p.adults);
     if (typeof p.children === 'number') el.children.value = String(p.children);
     if (p.visitType) {
@@ -1175,7 +1194,7 @@
   el.form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (state.paid) return;
-    if (step < 4) { goNext(); return; }
+    if (step < 3) { goNext(); return; }
     if (state.order) { showPayPanel(); return; }
     submit();
   });
@@ -1185,6 +1204,21 @@
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) {
     b.addEventListener('click', goBack);
+  });
+
+  /* Step pills are clickable: back is free, forward checks each step first. */
+  Array.prototype.forEach.call(document.querySelectorAll('.wz-progress__item'), function (b) {
+    b.addEventListener('click', function () {
+      var target = +b.getAttribute('data-step');
+      if (!target || target === step) return;
+      for (var s = step; s < target; s++) {
+        var bad = checkStep(s);
+        if (bad) { showStep(s); focusField(bad); return; }
+      }
+      showStep(target);
+      var top = el.form.getBoundingClientRect().top + window.pageYOffset - 24;
+      window.scrollTo({ top: top, behavior: 'smooth' });
+    });
   });
 
   el.form.addEventListener('input', function (e) {

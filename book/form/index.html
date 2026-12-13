@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=16">
+<link rel="stylesheet" href="../../assets/book.css?v=17">
 </head>
 <body>
 
@@ -45,8 +45,7 @@
   <div class="book__reassurance" aria-label="Booking information">
     <p><span aria-hidden="true">01</span> Who's coming</p>
     <p><span aria-hidden="true">02</span> Choose your nights</p>
-    <p><span aria-hidden="true">03</span> Add your details</p>
-    <p><span aria-hidden="true">04</span> Review &amp; reserve</p>
+    <p><span aria-hidden="true">03</span> Details, review &amp; reserve</p>
   </div>
 
   <section class="resume" id="pay-resume" hidden aria-labelledby="pay-resume-title">
@@ -79,10 +78,9 @@
     <!-- ============ PROGRESS ============ -->
     <nav class="book__main wz-progress" aria-label="Booking steps">
       <ol class="wz-progress__list">
-        <li class="wz-progress__item" data-step="1"><span class="wz-progress__num">1</span><span class="wz-progress__label">Guests</span></li>
-        <li class="wz-progress__item" data-step="2"><span class="wz-progress__num">2</span><span class="wz-progress__label">Dates</span></li>
-        <li class="wz-progress__item" data-step="3"><span class="wz-progress__num">3</span><span class="wz-progress__label">Details</span></li>
-        <li class="wz-progress__item" data-step="4"><span class="wz-progress__num">4</span><span class="wz-progress__label">Review</span></li>
+        <li class="wz-progress__slot"><button class="wz-progress__item" type="button" data-step="1" aria-label="Step 1, guests" aria-current="step"><span class="wz-progress__num">1</span><span class="wz-progress__label">Guests</span></button></li>
+        <li class="wz-progress__slot"><button class="wz-progress__item" type="button" data-step="2" aria-label="Step 2, dates"><span class="wz-progress__num">2</span><span class="wz-progress__label">Dates</span></button></li>
+        <li class="wz-progress__slot"><button class="wz-progress__item" type="button" data-step="3" aria-label="Step 3, details"><span class="wz-progress__num">3</span><span class="wz-progress__label">Details</span></button></li>
       </ol>
     </nav>
 
@@ -93,15 +91,15 @@
         <h2 class="h2" id="step-guests-title">Who's coming</h2>
       </div>
 
-      <div class="field-row">
+      <div class="field-row field-row--tight">
         <div class="field">
-          <label for="adults">Adults aged 11 and over</label>
+          <label for="adults">Adults aged 11+</label>
           <input id="adults" name="adults" type="number" inputmode="numeric" min="1" step="1" value="2" required autocomplete="off">
           <p class="field__hint">An A-frame tent sleeps two, and a solo guest still gets a whole one.</p>
           <p class="field__err" data-err-for="adults"></p>
         </div>
         <div class="field">
-          <label for="children">Children aged 5 to 10</label>
+          <label for="children">Children 5–10</label>
           <select id="children" name="children">
             <option value="0" selected>0</option>
             <option value="1">1</option>
@@ -114,6 +112,8 @@
           <p class="field__hint">Half price. Children under 5 stay free and share your tent.</p>
         </div>
       </div>
+
+      <p class="field__hint guests-note">A-frame tents sleep two. Children under 5 stay free; 5 to 10 pay half.</p>
 
       <div class="wz-nav">
         <span></span>
@@ -159,6 +159,8 @@
 
       <p class="book__capacity" id="capacity-note" aria-live="polite"></p>
 
+      <p class="book__quote" id="stay-quote" aria-live="polite" hidden></p>
+
       <p class="book__fallback" id="book-fallback" hidden>
         We couldn't load the live calendar just now.
         <a data-wa-link href="#" target="_blank" rel="noopener">Message us on WhatsApp</a> and we'll check the dates for you.
@@ -174,12 +176,14 @@
       </div>
     </section>
 
-    <!-- ============ 03, YOUR DETAILS ============ -->
+    <!-- ============ 03, DETAILS, REVIEW & RESERVE ============ -->
     <section class="book__main wz-step" data-step="3" id="step-you" aria-labelledby="step-you-title" hidden>
       <div class="step__head">
         <span class="step__num" aria-hidden="true">03</span>
         <h2 class="h2" id="step-you-title">Your details</h2>
       </div>
+
+      <p class="wz-lead">Add your contact and ID, check your stay, then reserve.</p>
 
       <div class="field">
         <label for="name">Full name</label>
@@ -209,7 +213,7 @@
       <fieldset class="visit-type" id="visit-type-field">
         <legend class="fieldset-legend">What kind of visit is this?</legend>
         <label class="choice">
-          <input type="radio" name="visitType" value="regular" required>
+          <input type="radio" name="visitType" value="regular" required checked>
           <span class="choice__body">
             <span class="choice__title">A regular stay</span>
             <span class="choice__hint">The usual per-night rate. Children aged 5 to 10 pay half.</span>
@@ -225,19 +229,6 @@
         <p class="field__err" data-err-for="visitType"></p>
         <p class="visit-note" id="visit-note" hidden>Pay the advance now to hold your dates. We'll calculate the total for your group and the balance after your advance, then send both on WhatsApp. The advance comes off the final bill.</p>
       </fieldset>
-
-      <div class="wz-nav">
-        <button class="linkbtn wz-back" type="button" data-back>Back</button>
-        <button class="btn wz-next" type="button" data-next>Next: review your stay</button>
-      </div>
-    </section>
-
-    <!-- ============ 04, REVIEW & RESERVE ============ -->
-    <section class="book__main wz-step" data-step="4" id="step-finish" aria-labelledby="step-finish-title" hidden>
-      <div class="step__head">
-        <span class="step__num" aria-hidden="true">04</span>
-        <h2 class="h2" id="step-finish-title">Review your stay</h2>
-      </div>
 
       <div class="summary">
         <h2 class="h4" id="summary-title">Your stay</h2>
@@ -287,7 +278,7 @@
       </div>
 
       <div class="wz-nav">
-        <button class="linkbtn wz-back" type="button" data-back>Back</button>
+        <button class="linkbtn wz-back" type="button" data-back>Back to dates</button>
       </div>
     </section>
 
@@ -486,7 +477,7 @@
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=7"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=19" defer></script>
+<script src="../../assets/book.js?v=20" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

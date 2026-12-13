@@ -17,10 +17,12 @@ Guest
 
 Everything below is one-time setup. Budget about half an hour.
 
-The guest sees four short steps: **who's coming**, **dates**, **details**
-(name, WhatsApp number, stay type and an ID proof), then **review and reserve**.
-The review shows the dates, nights, guests, tents, total, balance and the advance
-due. There is no lunch option in the page.
+The guest sees three short steps: **who's coming**, **dates**, then **details
+and reserve** (name, WhatsApp number, stay type and an ID proof, followed by the
+stay summary). A running quote under the calendar shows the nights, guests, total
+and advance as soon as the dates are picked. The summary repeats the dates, tents,
+total, balance and advance due before reserving. There is no lunch option in the
+page.
 
 ---
 
