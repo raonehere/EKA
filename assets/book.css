@@ -649,14 +649,11 @@ body.is-locked{overflow:hidden}
   .label-narrow{display:inline}
   .guests-note{display:block;margin:8px 0 18px;font-size:12px;line-height:18px}
 
-  /* Three visible steps: the details and review screens share one scroll. */
+  /* Three visible pills; the review screen opens from the details step. */
   #booking-form .wz-progress__item[data-step="4"]{display:none}
   .wz-progress__item{cursor:pointer}
   .wz-progress__item:focus-visible{outline:2px solid var(--brown);outline-offset:2px}
-  #step-finish{background:transparent;border:0;border-radius:0;padding:0;margin-top:18px}
   #step-finish .step__head{display:none}
-  #step-finish .wz-nav{display:none}
-  #step-you .wz-next{display:none}
 
   .inclusions{padding:16px 18px;border-radius:16px}
   .inclusions__list{grid-template-columns:1fr 1fr;gap:3px 14px}

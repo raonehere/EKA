@@ -581,6 +581,30 @@
     return first;
   }
 
+  /* All the details the review screen needs, without touching the error messages. */
+  function detailsComplete() {
+    var idFile = el.idProof.files && el.idProof.files[0];
+    return el.name.value.trim().length >= 2 &&
+      el.phone.value.replace(/\D/g, '').length === 10 &&
+      !!state.visitType &&
+      !!idFile && idFile.size <= ID_MAX;
+  }
+
+  /* On phones, move straight to the review as soon as the details are complete. */
+  var autoReviewTimer = null;
+  function maybeAutoReview() {
+    if (!isMobile() || step !== 3) return;
+    if (autoReviewTimer) { clearTimeout(autoReviewTimer); autoReviewTimer = null; }
+    if (!detailsComplete()) return;
+    autoReviewTimer = setTimeout(function () {
+      autoReviewTimer = null;
+      if (step !== 3 || !isMobile() || !detailsComplete()) return;
+      showStep(4);
+      var top = el.form.getBoundingClientRect().top + window.pageYOffset - 24;
+      window.scrollTo({ top: top, behavior: 'smooth' });
+    }, 550);
+  }
+
   function focusField(name) {
     if (name === 'visitType') {
       var radio = document.querySelector('input[name="visitType"]');
@@ -604,28 +628,36 @@
 
   function showStep(n) {
     var mobile = isMobile();
-    if (mobile && n > 3) n = 3;
     step = n;
     el.form.setAttribute('data-step', String(n));
     updateSummary();
     if (n === 2) validateStay(false);
-    var visible = (mobile && n === 3) ? [3, 4] : [n];
+    // Phones have three pills, so the review screen keeps the third lit.
+    var current = (mobile && n === 4) ? 3 : n;
     Array.prototype.forEach.call(document.querySelectorAll('.wz-step'), function (s) {
-      s.hidden = visible.indexOf(+s.getAttribute('data-step')) === -1;
+      s.hidden = +s.getAttribute('data-step') !== n;
     });
     Array.prototype.forEach.call(document.querySelectorAll('.wz-progress__item'), function (li) {
       var k = +li.getAttribute('data-step');
-      li.classList.toggle('is-done', k < n);
-      li.classList.toggle('is-current', k === n);
-      if (k === n) li.setAttribute('aria-current', 'step');
+      li.classList.toggle('is-done', k < current);
+      li.classList.toggle('is-current', k === current);
+      if (k === current) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
     });
+    // On phones the third pill names the screen in view.
+    var third = document.querySelector('.wz-progress__item[data-step="3"]');
+    if (third) {
+      var label = (mobile && n === 4) ? 'Review' : 'Details';
+      var thirdLabel = third.querySelector('.wz-progress__label');
+      if (thirdLabel) thirdLabel.textContent = label;
+      if (mobile) third.setAttribute('aria-label', 'Step 3, ' + label);
+    }
   }
 
   function goNext() {
     var bad = checkStep(step);
     if (bad) { focusField(bad); return; }
-    showStep(Math.min(isMobile() ? 3 : 4, step + 1));
+    showStep(Math.min(4, step + 1));
     var top = el.form.getBoundingClientRect().top + window.pageYOffset - 24;
     window.scrollTo({ top: top, behavior: 'smooth' });
   }
@@ -1196,18 +1228,26 @@
 
   Array.prototype.forEach.call(el.visitRadios, function (radio) {
     radio.addEventListener('change', function () {
-      if (this.checked) setVisitType(this.value);
+      if (this.checked) { setVisitType(this.value); maybeAutoReview(); }
     });
   });
 
+  el.name.addEventListener('change', maybeAutoReview);
+
   el.phone.addEventListener('input', function () {
     this.value = this.value.replace(/\D/g, '').slice(0, 10);
+  });
+  el.phone.addEventListener('change', maybeAutoReview);
+
+  el.idProof.addEventListener('change', function () {
+    setError('idproof', '');
+    maybeAutoReview();
   });
 
   el.form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (state.paid) return;
-    if (step < (isMobile() ? 3 : 4)) { goNext(); return; }
+    if (step < 4) { goNext(); return; }
     if (state.order) { showPayPanel(); return; }
     submit();
   });
@@ -1259,7 +1299,7 @@
     var onViewportChange = function () {
       primeVisitType();
       syncProgressA11y();
-      showStep(isMobile() && step > 3 ? 3 : step);
+      showStep(step);
     };
     if (PHONE.addEventListener) PHONE.addEventListener('change', onViewportChange);
     else if (PHONE.addListener) PHONE.addListener(onViewportChange);
