@@ -19,8 +19,9 @@ The public `/book/` page currently shows a coming-soon screen. The availability 
 
 `/book/` is the availability calendar and booking flow: pick nights → guest
 details → **advance (₹1,000 one guest, ₹2,000 two or more)** → pay by UPI and upload the screenshot →
-confirmation. The form is split into three steps: guests, dates with a running
-price, then details, review and reserve in one screen.
+confirmation. On phones the form is split into three steps: guests, dates with a
+running price, then details, review and reserve on one screen. Wider screens keep
+the four-step layout.
 
 - Availability and bookings live in a **Notion** database.
 - No payment gateway: the page shows a UPI QR for the exact advance and the guest

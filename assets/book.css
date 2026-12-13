@@ -203,6 +203,7 @@
 .field__err:not(:empty){margin-top:2px}
 /* Phone-only helper under the guests row; desktop has per-field hints. */
 .guests-note{display:none}
+.label-narrow{display:none}
 
 .phone{position:relative;display:flex;align-items:center}
 .phone__cc{
@@ -218,6 +219,7 @@
 
 /* Live price line under the calendar, so the total is visible before details. */
 .book__quote{
+  display:none;
   margin:-10px 0 22px;padding:11px 14px;border-radius:12px;
   background:rgba(101,67,48,.08);
   font-size:13px;line-height:20px;font-weight:500;color:var(--brown);
@@ -542,17 +544,13 @@ body.is-locked{overflow:hidden}
 /* ---------------- guided steps ---------------- */
 .wz-progress{margin:0 0 26px}
 .wz-progress__list{display:flex;gap:10px;margin:0;padding:0;list-style:none}
-.wz-progress__slot{flex:1;display:flex;min-width:0}
 .wz-progress__item{
-  flex:1;display:flex;align-items:center;gap:10px;min-width:0;width:100%;
+  flex:1;display:flex;align-items:center;gap:10px;min-width:0;
   padding:10px 14px;border-radius:999px;
   border:1px solid rgba(101,67,48,.26);background:rgba(233,237,239,.32);
   color:var(--brown);opacity:.6;
-  font:inherit;text-align:left;cursor:pointer;
   transition:opacity .25s,background-color .25s,border-color .25s,color .25s;
 }
-.wz-progress__item:hover{opacity:.9}
-.wz-progress__item:focus-visible{outline:2px solid var(--brown);outline-offset:2px}
 .wz-progress__num{
   flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;
   border:1px solid rgba(101,67,48,.4);font:400 13px/1 var(--f-head);
@@ -575,7 +573,6 @@ body.is-locked{overflow:hidden}
 .wz-step:not([hidden]){animation:wzin .4s cubic-bezier(.2,.8,.3,1) both}
 @keyframes wzin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .wz-step .step__head{border-top:0;padding-top:0}
-.wz-step .summary{margin:24px 0 0;max-width:none;background:rgba(233,237,239,.62)}
 .wz-sub{
   margin:0 0 12px;font:400 11px/1 var(--f-head);letter-spacing:.16em;text-transform:uppercase;
   color:var(--brown);opacity:.7;
@@ -642,13 +639,24 @@ body.is-locked{overflow:hidden}
   .book__reassurance{display:none}
   .book__layout{margin-top:22px}
 
-  .book__quote{font-size:12.5px;line-height:19px;margin:-12px 0 18px}
+  .book__quote{display:block;font-size:12.5px;line-height:19px;margin:-12px 0 18px}
 
   /* Guests: two short fields side by side instead of a tall stack. */
   .field-row--tight{grid-template-columns:1fr 1fr;gap:12px;margin-bottom:0}
   .field-row--tight .field{margin-bottom:0}
   .field-row--tight .field__hint{display:none}
+  .label-wide{display:none}
+  .label-narrow{display:inline}
   .guests-note{display:block;margin:8px 0 18px;font-size:12px;line-height:18px}
+
+  /* Three visible steps: the details and review screens share one scroll. */
+  #booking-form .wz-progress__item[data-step="4"]{display:none}
+  .wz-progress__item{cursor:pointer}
+  .wz-progress__item:focus-visible{outline:2px solid var(--brown);outline-offset:2px}
+  #step-finish{background:transparent;border:0;border-radius:0;padding:0;margin-top:18px}
+  #step-finish .step__head{display:none}
+  #step-finish .wz-nav{display:none}
+  #step-you .wz-next{display:none}
 
   .inclusions{padding:16px 18px;border-radius:16px}
   .inclusions__list{grid-template-columns:1fr 1fr;gap:3px 14px}
