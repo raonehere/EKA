@@ -17,13 +17,10 @@ Guest
 
 Everything below is one-time setup. Budget about half an hour.
 
-On a phone the guest sees three short steps: **who's coming**, **dates**, then
-**details** (name, WhatsApp number, stay type and an ID proof). A running quote
-under the calendar shows the nights, guests, total and advance as soon as the
-dates are picked. As soon as the details are complete, the form moves itself to
-the **review and reserve** screen, so the guest does not have to scroll past the
-fields to find the button. Wider screens keep the original four steps, with a
-separate review screen. There is no lunch option in the page.
+The guest sees four short steps: **who's coming**, **dates**, **details**
+(name, WhatsApp number, stay type and an ID proof), then **review and reserve**.
+The review shows the dates, nights, guests, tents, total, balance and the advance
+due. There is no lunch option in the page.
 
 ---
 

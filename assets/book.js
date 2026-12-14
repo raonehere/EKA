@@ -65,10 +65,6 @@
     visitType: ''
   };
 
-  /* On phones the form is three steps; desktop keeps its four-step layout. */
-  var PHONE = window.matchMedia ? window.matchMedia('(max-width:760px)') : null;
-  function isMobile() { return !!(PHONE && PHONE.matches); }
-
   /* ---------------- elements -------------------------------------------- */
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var el = {
@@ -95,7 +91,6 @@
     adults: $('#adults'),
     children: $('#children'),
     capacity: $('#capacity-note'),
-    quote: $('#stay-quote'),
     payBtn: $('#pay-btn'),
     payLabel: $('#pay-btn-label'),
     name: $('#name'),
@@ -349,12 +344,6 @@
     if (el.visitNote) el.visitNote.hidden = type !== 'event';
     updateSummary();
   }
-  /* Phones start on a regular stay; desktop keeps the required choice. */
-  function primeVisitType() {
-    if (!isMobile() || state.visitType) return;
-    state.visitType = 'regular';
-    Array.prototype.forEach.call(el.visitRadios, function (r) { r.checked = r.value === 'regular'; });
-  }
   function tentsNeeded() {
     if (!PER_TENT) return 1;
     // a solo guest still gets a whole tent
@@ -473,24 +462,6 @@
       el.advanceDue.textContent = '–';
     }
 
-    // Running quote on the dates screen, so the price is there before details.
-    if (el.quote) {
-      if (!isMobile() || !hasRange) {
-        el.quote.hidden = true;
-      } else {
-        var bits = [plural(n, 'night'), guestLine()];
-        if (isLarge()) {
-          bits.push('price on WhatsApp');
-        } else {
-          bits.push(regular ? rupees(priceFor(n).total) + ' total' : 'total on WhatsApp');
-          var adv = advanceDue();
-          bits.push(adv ? rupees(adv) + ' advance' : 'advance on WhatsApp');
-        }
-        el.quote.textContent = bits.join(' · ');
-        el.quote.hidden = false;
-      }
-    }
-
     el.payLabel.textContent = (state.order && !state.paid) ? 'Finish payment' : 'Reserve these dates';
   }
 
@@ -581,30 +552,6 @@
     return first;
   }
 
-  /* All the details the review screen needs, without touching the error messages. */
-  function detailsComplete() {
-    var idFile = el.idProof.files && el.idProof.files[0];
-    return el.name.value.trim().length >= 2 &&
-      el.phone.value.replace(/\D/g, '').length === 10 &&
-      !!state.visitType &&
-      !!idFile && idFile.size <= ID_MAX;
-  }
-
-  /* On phones, move straight to the review as soon as the details are complete. */
-  var autoReviewTimer = null;
-  function maybeAutoReview() {
-    if (!isMobile() || step !== 3) return;
-    if (autoReviewTimer) { clearTimeout(autoReviewTimer); autoReviewTimer = null; }
-    if (!detailsComplete()) return;
-    autoReviewTimer = setTimeout(function () {
-      autoReviewTimer = null;
-      if (step !== 3 || !isMobile() || !detailsComplete()) return;
-      showStep(4);
-      var top = el.form.getBoundingClientRect().top + window.pageYOffset - 24;
-      window.scrollTo({ top: top, behavior: 'smooth' });
-    }, 550);
-  }
-
   function focusField(name) {
     if (name === 'visitType') {
       var radio = document.querySelector('input[name="visitType"]');
@@ -627,31 +574,20 @@
   }
 
   function showStep(n) {
-    var mobile = isMobile();
     step = n;
     el.form.setAttribute('data-step', String(n));
     updateSummary();
     if (n === 2) validateStay(false);
-    // Phones have three pills, so the review screen keeps the third lit.
-    var current = (mobile && n === 4) ? 3 : n;
     Array.prototype.forEach.call(document.querySelectorAll('.wz-step'), function (s) {
       s.hidden = +s.getAttribute('data-step') !== n;
     });
     Array.prototype.forEach.call(document.querySelectorAll('.wz-progress__item'), function (li) {
       var k = +li.getAttribute('data-step');
-      li.classList.toggle('is-done', k < current);
-      li.classList.toggle('is-current', k === current);
-      if (k === current) li.setAttribute('aria-current', 'step');
+      li.classList.toggle('is-done', k < n);
+      li.classList.toggle('is-current', k === n);
+      if (k === n) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
     });
-    // On phones the third pill names the screen in view.
-    var third = document.querySelector('.wz-progress__item[data-step="3"]');
-    if (third) {
-      var label = (mobile && n === 4) ? 'Review' : 'Details';
-      var thirdLabel = third.querySelector('.wz-progress__label');
-      if (thirdLabel) thirdLabel.textContent = label;
-      if (mobile) third.setAttribute('aria-label', 'Step 3, ' + label);
-    }
   }
 
   function goNext() {
@@ -1228,20 +1164,12 @@
 
   Array.prototype.forEach.call(el.visitRadios, function (radio) {
     radio.addEventListener('change', function () {
-      if (this.checked) { setVisitType(this.value); maybeAutoReview(); }
+      if (this.checked) setVisitType(this.value);
     });
   });
 
-  el.name.addEventListener('change', maybeAutoReview);
-
   el.phone.addEventListener('input', function () {
     this.value = this.value.replace(/\D/g, '').slice(0, 10);
-  });
-  el.phone.addEventListener('change', maybeAutoReview);
-
-  el.idProof.addEventListener('change', function () {
-    setError('idproof', '');
-    maybeAutoReview();
   });
 
   el.form.addEventListener('submit', function (e) {
@@ -1258,52 +1186,6 @@
   Array.prototype.forEach.call(document.querySelectorAll('[data-back]'), function (b) {
     b.addEventListener('click', goBack);
   });
-
-  /* On phones the three pills are tappable; forward jumps check the step first. */
-  var STEP_LABELS = { 1: 'Guests', 2: 'Dates', 3: 'Details', 4: 'Review' };
-  function syncProgressA11y() {
-    var mobile = isMobile();
-    Array.prototype.forEach.call(document.querySelectorAll('.wz-progress__item'), function (li) {
-      var k = +li.getAttribute('data-step');
-      if (mobile && k < 4) {
-        li.setAttribute('role', 'button');
-        li.tabIndex = 0;
-        li.setAttribute('aria-label', 'Step ' + k + ', ' + STEP_LABELS[k]);
-      } else {
-        li.removeAttribute('role');
-        li.removeAttribute('tabindex');
-        li.removeAttribute('aria-label');
-      }
-    });
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('.wz-progress__item'), function (li) {
-    function jump() {
-      if (!isMobile()) return;
-      var target = +li.getAttribute('data-step');
-      if (!target || target > 3 || target === step) return;
-      for (var s = step; s < target; s++) {
-        var bad = checkStep(s);
-        if (bad) { showStep(s); focusField(bad); return; }
-      }
-      showStep(target);
-      var top = el.form.getBoundingClientRect().top + window.pageYOffset - 24;
-      window.scrollTo({ top: top, behavior: 'smooth' });
-    }
-    li.addEventListener('click', jump);
-    li.addEventListener('keydown', function (e) {
-      if (!isMobile()) return;
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(); }
-    });
-  });
-  if (PHONE) {
-    var onViewportChange = function () {
-      primeVisitType();
-      syncProgressA11y();
-      showStep(step);
-    };
-    if (PHONE.addEventListener) PHONE.addEventListener('change', onViewportChange);
-    else if (PHONE.addListener) PHONE.addListener(onViewportChange);
-  }
 
   el.form.addEventListener('input', function (e) {
     var t = e.target;
@@ -1401,10 +1283,6 @@
 
     var pending = pendingRead();
     if (pending) restorePending(pending);
-
-    // Phones start on a regular stay; desktop keeps the required choice.
-    primeVisitType();
-    syncProgressA11y();
 
     el.month.textContent = monthName(state.viewY, state.viewM);
     showStep(1);

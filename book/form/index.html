@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=19">
+<link rel="stylesheet" href="../../assets/book.css?v=16">
 </head>
 <body>
 
@@ -93,15 +93,15 @@
         <h2 class="h2" id="step-guests-title">Who's coming</h2>
       </div>
 
-      <div class="field-row field-row--tight">
+      <div class="field-row">
         <div class="field">
-          <label for="adults"><span class="label-wide">Adults aged 11 and over</span><span class="label-narrow">Adults 11+</span></label>
+          <label for="adults">Adults aged 11 and over</label>
           <input id="adults" name="adults" type="number" inputmode="numeric" min="1" step="1" value="2" required autocomplete="off">
           <p class="field__hint">An A-frame tent sleeps two, and a solo guest still gets a whole one.</p>
           <p class="field__err" data-err-for="adults"></p>
         </div>
         <div class="field">
-          <label for="children"><span class="label-wide">Children aged 5 to 10</span><span class="label-narrow">Children 5–10</span></label>
+          <label for="children">Children aged 5 to 10</label>
           <select id="children" name="children">
             <option value="0" selected>0</option>
             <option value="1">1</option>
@@ -114,8 +114,6 @@
           <p class="field__hint">Half price. Children under 5 stay free and share your tent.</p>
         </div>
       </div>
-
-      <p class="field__hint guests-note">A-frame tents sleep two. Children under 5 stay free; 5 to 10 pay half.</p>
 
       <div class="wz-nav">
         <span></span>
@@ -160,8 +158,6 @@
       </div>
 
       <p class="book__capacity" id="capacity-note" aria-live="polite"></p>
-
-      <p class="book__quote" id="stay-quote" aria-live="polite" hidden></p>
 
       <p class="book__fallback" id="book-fallback" hidden>
         We couldn't load the live calendar just now.
@@ -490,7 +486,7 @@
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=7"></script>
 <script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=22" defer></script>
+<script src="../../assets/book.js?v=19" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

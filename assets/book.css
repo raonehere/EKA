@@ -201,9 +201,6 @@
 .field__err{margin:0;font-size:12.5px;line-height:18px;color:#8c2f1f;min-height:0}
 .field__err:empty{display:none}
 .field__err:not(:empty){margin-top:2px}
-/* Phone-only helper under the guests row; desktop has per-field hints. */
-.guests-note{display:none}
-.label-narrow{display:none}
 
 .phone{position:relative;display:flex;align-items:center}
 .phone__cc{
@@ -216,15 +213,6 @@
 }
 .book__capacity.is-warn{color:#8c5a12;opacity:1}
 .book__capacity.is-bad{color:#8c2f1f;opacity:1}
-
-/* Live price line under the calendar, so the total is visible before details. */
-.book__quote{
-  display:none;
-  margin:-10px 0 22px;padding:11px 14px;border-radius:12px;
-  background:rgba(101,67,48,.08);
-  font-size:13px;line-height:20px;font-weight:500;color:var(--brown);
-}
-.book__quote[hidden]{display:none}
 
 /* ---------------- summary ---------------- */
 .summary{
@@ -605,7 +593,8 @@ body.is-locked{overflow:hidden}
   .book__reassurance p span{display:none}
   .wz-progress{margin-bottom:20px}
   .wz-progress__list{gap:6px}
-  .wz-progress__item{padding:8px 8px;gap:7px}
+  .wz-progress__item{padding:8px 10px;gap:8px}
+  .wz-progress__item:not(.is-current) .wz-progress__label{display:none}
   .wz-progress__num{width:22px;height:22px;font-size:12px}
   .wz-step{padding:20px 18px 22px;border-radius:20px}
   .wz-nav{flex-direction:column-reverse;align-items:stretch;gap:12px}
@@ -625,12 +614,6 @@ body.is-locked{overflow:hidden}
 .paypanel__preview{display:none}
 
 @media (max-width:760px){
-  /* Keep the step button on one line down to a 320px phone. */
-  .wz-next{
-    font-size:17px;letter-spacing:.08em;line-height:48px;
-    padding:0 14px;white-space:nowrap;
-  }
-
   /* Put the sales blurb after the form so the first field is closer. */
   .page.book{display:flex;flex-direction:column}
   .inclusions{order:1;margin-top:8px}
@@ -638,22 +621,6 @@ body.is-locked{overflow:hidden}
   .book__faq{order:3}
   .book__reassurance{display:none}
   .book__layout{margin-top:22px}
-
-  .book__quote{display:block;font-size:12.5px;line-height:19px;margin:-12px 0 18px}
-
-  /* Guests: two short fields side by side instead of a tall stack. */
-  .field-row--tight{grid-template-columns:1fr 1fr;gap:12px;margin-bottom:0}
-  .field-row--tight .field{margin-bottom:0}
-  .field-row--tight .field__hint{display:none}
-  .label-wide{display:none}
-  .label-narrow{display:inline}
-  .guests-note{display:block;margin:8px 0 18px;font-size:12px;line-height:18px}
-
-  /* Three visible pills; the review screen opens from the details step. */
-  #booking-form .wz-progress__item[data-step="4"]{display:none}
-  .wz-progress__item{cursor:pointer}
-  .wz-progress__item:focus-visible{outline:2px solid var(--brown);outline-offset:2px}
-  #step-finish .step__head{display:none}
 
   .inclusions{padding:16px 18px;border-radius:16px}
   .inclusions__list{grid-template-columns:1fr 1fr;gap:3px 14px}
