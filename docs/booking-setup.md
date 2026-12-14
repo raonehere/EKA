@@ -371,14 +371,27 @@ guest appears in the other within a refresh.
 ### Monthly accounts
 
 Open **Accounts** from the dashboard, or go to `/owner/accounts/`. Choose a
-month to see confirmed sales, expenses and net. **Summary insights** has two
-views:
+month to see money received, money promised, expenses and net. **Summary
+insights** has two views:
 
-- **Monthly** — confirmed bookings, guests, advance received, balance due,
-  sales, expenses and net for the selected month.
+- **Monthly** — confirmed bookings, guests, paid and promised bookings,
+  received, still to collect, expenses and net for the selected month.
 - **Weekly** — the same booking and money totals split into the weeks of the
   selected month, by check-in date. Expenses stay monthly because the expenses
   data is recorded monthly.
+
+**1. Sales** has two tabs:
+
+- **Paid** — bookings you ticked **Fully paid** in the dashboard, counted at
+  their agreed total (the advance is inside that total), plus the advance
+  already paid on bookings that are not fully paid yet.
+- **Promised** — confirmed bookings that are not ticked yet. It shows the
+  agreed total, the advance already paid, and the **still to collect** figure.
+
+**Received** (sales) is the fully paid totals plus advances on unpaid bookings;
+that is the money counted in **Net** (received minus running expenses).
+Promised money is owed, not in hand. Unconfirmed bookings (`Payment review`,
+`Pending payment`) are counted in neither.
 
 ### Staff & wages
 

@@ -37,6 +37,9 @@
 .acc__week-current td{background:rgba(165,90,28,.07)}
 .acc__week-current td:first-child{font-weight:600}
 #summary-weekly[hidden],#summary-monthly[hidden]{display:none}
+#sales-paid[hidden],#sales-promised[hidden]{display:none}
+#sales-panel .panel__head .acc__btns{gap:10px 14px}
+.panel__head .acc__tabs{margin:0}
 @media (max-width:640px){
   .panel__head .acc__tabs{margin-top:10px}
 }

@@ -2,8 +2,11 @@
    EKA Forest, monthly accounts (owner only)
 
    Period     : a month and year, picked in the Month box. The whole month is used.
-   Sales      : from bookings. Only the totals for the month are shown. A
-                confirmed booking counts on its check-in day, at the agreed total.
+   Sales      : two views. Paid = bookings ticked "Fully paid", at the agreed
+                total (the advance is inside it), plus the advance already paid
+                on bookings not fully paid. Promised = those other confirmed
+                bookings, less any advance already paid.
+   Net        : received minus running expenses.
    Expenses   : from the expenses data (/owner/expenses?month=YYYY-MM). Shows
                 running expenses, assets, salaries and wages, and food
                 and groceries. Sales in that data are ignored.
@@ -32,21 +35,23 @@
     dash: $('#dash'), loading: $('#loading'), accLoading: $('#acc-loading'), accError: $('#acc-error'),
     accDemo: $('#acc-demo'), accRange: $('#acc-range'),
     month: $('#acc-month'), refresh: $('#acc-refresh'), share: $('#acc-share'),
-    kSales: $('#k-sales'), kExp: $('#k-exp'), kNet: $('#k-net'),
-    salesNote: $('#sales-note'), salesCount: $('#sales-count'), salesWaiting: $('#sales-waiting'),
-    salesDiff: $('#sales-diff'),
-    salesTotal: $('#sales-total'),
+    kSales: $('#k-sales'), kPromised: $('#k-promised'), kExp: $('#k-exp'), kNet: $('#k-net'),
+    salesPaid: $('#sales-paid'), salesPromised: $('#sales-promised'), salesNote: $('#sales-note'),
+    paidCount: $('#paid-count'), paidGuests: $('#paid-guests'), paidAdvance: $('#paid-advance'), paidTotal: $('#paid-total'),
+    promisedCount: $('#promised-count'), promisedGuests: $('#promised-guests'),
+    promisedAgreed: $('#promised-agreed'), promisedAdvance: $('#promised-advance'),
+    promisedTotal: $('#promised-total'),
     summaryMonthly: $('#summary-monthly'), summaryWeekly: $('#summary-weekly'),
     monthlySummary: $('#monthly-summary'), monthlySummaryNote: $('#monthly-summary-note'),
     weeklyRows: $('#weekly-rows'), weekBookings: $('#week-bookings'), weekGuests: $('#week-guests'),
-    weekAdvance: $('#week-advance'), weekSales: $('#week-sales'), weekBalance: $('#week-balance'),
+    weekReceived: $('#week-received'), weekPromised: $('#week-promised'),
     expNote: $('#exp-note'), expRunning: $('#exp-running'), expAssets: $('#exp-assets'),
     expSalaries: $('#exp-salaries'), expFood: $('#exp-food'), expTotal: $('#exp-total'),
     dlSales: $('#dl-sales'), dlExp: $('#dl-exp'), dlFull: $('#dl-full')
   };
   if (!el.dash) return;
 
-  var state = { key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0, view: 'monthly' };
+  var state = { key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0, view: 'monthly', salesView: 'paid' };
 
   /* ---------------- helpers ---------------------------------------------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -101,6 +106,11 @@
   /* What a booking brings in: the total agreed for the stay. */
   function netOf(b) { return Math.max(0, num(b.total)); }
   function isSale(b) { return b.status === 'Confirmed'; }
+  /* Money counts as received only when the owner ticked "Fully paid".
+     The advance is already inside the total, so it is never added twice. */
+  function isPaid(b) { return isSale(b) && !!b.fullyPaid; }
+  function isPromised(b) { return isSale(b) && !b.fullyPaid; }
+  function toCollectOf(b) { return Math.max(0, netOf(b) - num(b.advance)); }
 
   function todayISO() {
     var d = new Date();
@@ -128,31 +138,57 @@
   function confirmedRows() {
     return rangeRows().filter(isSale);
   }
+  function paidRows() {
+    return rangeRows().filter(isPaid);
+  }
+  function promisedRows() {
+    return rangeRows().filter(isPromised);
+  }
+  function waitingRows() {
+    return rangeRows().filter(function (b) { return !isSale(b) && b.status !== 'Cancelled'; });
+  }
+
+  function sumBy(rows, f) {
+    return rows.reduce(function (n, b) { return n + f(b); }, 0);
+  }
+  function countGuests(rows) {
+    return sumBy(rows, function (b) { return num(b.guests) + num(b.children); });
+  }
+  function agreedOf(rows) { return sumBy(rows, netOf); }
+  function advanceOf(rows) { return sumBy(rows, function (b) { return num(b.advance); }); }
+  /* Received: fully paid totals, plus advances banked on bookings not fully paid.
+     The advance inside a fully paid booking is already in its total. */
+  function receivedTotal() { return agreedOf(paidRows()) + promisedAdvance(); }
+  function promisedAgreed() { return agreedOf(promisedRows()); }
+  function promisedAdvance() { return advanceOf(promisedRows()); }
+  function promisedToCollect() { return sumBy(promisedRows(), toCollectOf); }
 
   function statsFor(rows) {
     return {
       bookings: rows.length,
-      guests: rows.reduce(function (n, b) { return n + num(b.guests) + num(b.children); }, 0),
-      advance: rows.reduce(function (n, b) { return n + num(b.advance); }, 0),
-      sales: rows.reduce(function (n, b) { return n + netOf(b); }, 0),
-      balance: rows.reduce(function (n, b) { return n + Math.max(0, num(b.total) - num(b.advance)); }, 0)
+      guests: countGuests(rows),
+      received: agreedOf(rows.filter(isPaid)) + advanceOf(rows.filter(isPromised)),
+      promised: sumBy(rows.filter(isPromised), toCollectOf)
     };
   }
 
   function renderMonthlySummary() {
     if (!el.monthlySummary) return;
-    var s = statsFor(confirmedRows());
-    var sales = salesTotal();
+    var paid = paidRows();
+    var promised = promisedRows();
+    var received = receivedTotal();
+    var toCollect = promisedToCollect();
     var expenses = state.sheet ? state.sheet.total : null;
-    var net = state.sheet ? sales - state.sheet.netCosts : null;
+    var net = state.sheet ? received - state.sheet.netCosts : null;
     var cards = [
-      { label: 'Confirmed bookings', value: String(s.bookings), note: 'checking in this month' },
-      { label: 'Guests', value: String(s.guests), note: 'adults + children' },
-      { label: 'Advance received', value: rupees(s.advance), note: 'confirmed bookings', money: true },
-      { label: 'Balance due', value: rupees(s.balance), note: 'total minus advance', money: true },
-      { label: 'Sales', value: rupees(sales), note: 'agreed totals', money: true },
+      { label: 'Confirmed bookings', value: String(paid.length + promised.length), note: 'checking in this month' },
+      { label: 'Guests', value: String(countGuests(paid.concat(promised))), note: 'adults + children' },
+      { label: 'Paid bookings', value: String(paid.length), note: 'ticked fully paid' },
+      { label: 'Promised bookings', value: String(promised.length), note: 'not fully paid yet' },
+      { label: 'Received', value: rupees(received), note: 'paid totals + advances', money: true },
+      { label: 'Still to collect', value: rupees(toCollect), note: 'promised minus advances', money: true },
       { label: 'Expenses', value: expenses === null ? '—' : rupees(expenses), note: 'from expenses data', money: true },
-      { label: 'Net', value: net === null ? '—' : rupees(net), note: 'sales minus running costs', money: true }
+      { label: 'Net', value: net === null ? '—' : rupees(net), note: 'received minus running costs', money: true }
     ];
     el.monthlySummary.innerHTML = cards.map(function (c) {
       return '<div class="acc__stat' + (c.money ? ' acc__stat--money' : '') + '">' +
@@ -175,18 +211,16 @@
         '<td data-label="Week">' + esc(w.label) + '</td>' +
         '<td data-label="Bookings">' + s.bookings + '</td>' +
         '<td data-label="Guests">' + s.guests + '</td>' +
-        '<td data-label="Advance" class="acc__num">' + rupees(s.advance) + '</td>' +
-        '<td data-label="Sales" class="acc__num">' + rupees(s.sales) + '</td>' +
-        '<td data-label="Balance" class="acc__num">' + rupees(s.balance) + '</td>' +
+        '<td data-label="Received" class="acc__num">' + rupees(s.received) + '</td>' +
+        '<td data-label="Promised" class="acc__num">' + rupees(s.promised) + '</td>' +
         '</tr>';
     }).join('');
 
     var total = statsFor(rows);
     el.weekBookings.textContent = String(total.bookings);
     el.weekGuests.textContent = String(total.guests);
-    el.weekAdvance.textContent = rupees(total.advance);
-    el.weekSales.textContent = rupees(total.sales);
-    el.weekBalance.textContent = rupees(total.balance);
+    el.weekReceived.textContent = rupees(total.received);
+    el.weekPromised.textContent = rupees(total.promised);
   }
 
   function renderSummary() {
@@ -199,7 +233,7 @@
 
   function setView(view) {
     state.view = view === 'weekly' ? 'weekly' : 'monthly';
-    var tabs = document.querySelectorAll('.acc__tab');
+    var tabs = document.querySelectorAll('#summary-panel .acc__tab');
     for (var i = 0; i < tabs.length; i++) {
       var active = tabs[i].getAttribute('data-view') === state.view;
       tabs[i].classList.toggle('is-active', active);
@@ -208,12 +242,24 @@
     renderSummary();
   }
 
+  function setSalesView(view) {
+    state.salesView = view === 'promised' ? 'promised' : 'paid';
+    var tabs = document.querySelectorAll('#sales-panel .acc__tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var active = tabs[i].getAttribute('data-sales') === state.salesView;
+      tabs[i].classList.toggle('is-active', active);
+      tabs[i].setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    el.salesPaid.hidden = state.salesView !== 'paid';
+    el.salesPromised.hidden = state.salesView !== 'promised';
+  }
+
   /* ---------------- sample numbers (preview only) ------------------------ */
   function demoRows(key) {
     var samples = [
-      { day: 3, nights: 2, name: 'Meera Nair', guests: 2, children: 0, tents: 1, status: 'Confirmed', total: 7400, advance: 1480 },
-      { day: 12, nights: 3, name: 'Arjun & family', guests: 4, children: 2, tents: 2, status: 'Confirmed', total: 16650, advance: 3330 },
-      { day: 20, nights: 3, name: 'Lena Fischer', guests: 1, children: 0, tents: 1, status: 'Payment review', total: 5550, advance: 1110 }
+      { day: 3, nights: 2, name: 'Meera Nair', guests: 2, children: 0, tents: 1, status: 'Confirmed', total: 7400, advance: 1480, fullyPaid: true },
+      { day: 12, nights: 3, name: 'Arjun & family', guests: 4, children: 2, tents: 2, status: 'Confirmed', total: 16650, advance: 3330, fullyPaid: false },
+      { day: 20, nights: 3, name: 'Lena Fischer', guests: 1, children: 0, tents: 1, status: 'Payment review', total: 5550, advance: 1110, fullyPaid: false }
     ];
     return samples.map(function (s, i) {
       var inDate = dayDate(key, Math.min(s.day, daysIn(key)));
@@ -223,7 +269,7 @@
         reference: 'EKA-DEMO-' + (i + 1), name: s.name, phone: '', email: '',
         checkIn: inDate, checkOut: out.getFullYear() + '-' + pad(out.getMonth() + 1) + '-' + pad(out.getDate()),
         nights: s.nights, guests: s.guests, children: s.children, tents: s.tents,
-        status: s.status, total: s.total, advance: s.advance
+        status: s.status, total: s.total, advance: s.advance, fullyPaid: s.fullyPaid
       };
     });
   }
@@ -341,47 +387,38 @@
     renderTotals();
   }
 
-  /* Sales from Notion. If Notion has none for the month, the sales figure in the expenses data is used. */
-  function notionSales() {
-    return rangeRows().reduce(function (sum, b) { return sum + (isSale(b) ? netOf(b) : 0); }, 0);
-  }
-
-  /* Bottom note: shown when Notion and the data file both have sales for the month and they differ. */
-  function renderSalesDiff() {
-    var n = Math.round(notionSales());
-    var f = state.sheet && typeof state.sheet.sales === 'number' ? Math.round(state.sheet.sales) : null;
-    if (!n || f === null || n === f) {
-      el.salesDiff.hidden = true;
-      return;
-    }
-    el.salesDiff.textContent = 'Sales differ: Notion shows ' + rupees(n) + ' and the expenses data shows ' +
-      rupees(f) + ' for ' + monthTitle(state.month) + ' (difference ' + rupees(Math.abs(n - f)) +
-      '). The page uses Notion when it has a figure.';
-    el.salesDiff.hidden = false;
-  }
-
-  function usingFileSales() {
-    return notionSales() === 0 && !!state.sheet && typeof state.sheet.sales === 'number';
-  }
-
-  function salesTotal() {
-    return usingFileSales() ? state.sheet.sales : notionSales();
-  }
-
   function renderSales() {
-    var inPeriod = rangeRows();
-    var confirmed = inPeriod.filter(isSale);
-    var waiting = inPeriod.filter(function (b) { return !isSale(b) && b.status !== 'Cancelled'; });
-    var waitingAmount = waiting.reduce(function (s, b) { return s + netOf(b); }, 0);
-    el.salesCount.textContent = String(confirmed.length);
-    el.salesWaiting.textContent = rupees(waitingAmount) + (waiting.length ? ' (' + waiting.length + ')' : '');
-    el.salesTotal.textContent = rupees(salesTotal());
+    var paid = paidRows();
+    var promised = promisedRows();
+    var waiting = waitingRows();
+    var zeroAmount = confirmedRows().filter(function (b) { return netOf(b) === 0; }).length;
+
+    el.paidCount.textContent = String(paid.length);
+    el.paidGuests.textContent = String(countGuests(paid));
+    el.paidAdvance.textContent = rupees(promisedAdvance());
+    el.paidTotal.textContent = rupees(receivedTotal());
+
+    el.promisedCount.textContent = String(promised.length);
+    el.promisedGuests.textContent = String(countGuests(promised));
+    el.promisedAgreed.textContent = rupees(promisedAgreed());
+    el.promisedAdvance.textContent = rupees(promisedAdvance());
+    el.promisedTotal.textContent = rupees(promisedToCollect());
+
     var notes = [];
-    if (usingFileSales()) notes.push('No confirmed bookings in Notion for this month, so sales come from the expenses data.');
-    if (waiting.length) notes.push('Waiting bookings are not counted until they are confirmed.');
+    if (waiting.length) {
+      notes.push(waiting.length + (waiting.length === 1 ? ' booking is' : ' bookings are') +
+        ' not confirmed yet (' + rupees(agreedOf(waiting)) + '), so counted in neither paid nor promised.');
+    }
+    if (zeroAmount) {
+      notes.push(zeroAmount + (zeroAmount === 1 ? ' confirmed booking has' : ' confirmed bookings have') +
+        ' no amount entered yet, so it adds nothing to either total.');
+    }
+    if (!paid.length && state.sheet && typeof state.sheet.sales === 'number' && state.sheet.sales > 0) {
+      notes.push('The expenses data lists ' + rupees(state.sheet.sales) +
+        ' of sales for this month, but no booking is ticked fully paid.');
+    }
     el.salesNote.textContent = notes.join(' ');
     el.salesNote.hidden = !notes.length;
-    renderSalesDiff();
   }
 
   function renderExpenses(errorText) {
@@ -414,12 +451,12 @@
   }
 
   function renderTotals() {
-    var sales = salesTotal();
-    var exp = state.sheet ? state.sheet.total : 0;
+    var received = receivedTotal();
     var running = state.sheet ? state.sheet.netCosts : 0;
-    el.kSales.textContent = rupees(sales);
-    el.kExp.textContent = state.sheet ? rupees(exp) : '—';
-    el.kNet.textContent = state.sheet ? rupees(sales - running) : '—';
+    el.kSales.textContent = rupees(received);
+    el.kPromised.textContent = rupees(promisedToCollect());
+    el.kExp.textContent = state.sheet ? rupees(state.sheet.total) : '—';
+    el.kNet.textContent = state.sheet ? rupees(received - running) : '—';
     renderSummary();
   }
 
@@ -452,14 +489,20 @@
   }
 
   function salesDoc() {
-    var inPeriod = rangeRows();
-    var confirmed = inPeriod.filter(isSale);
+    var paid = paidRows();
+    var promised = promisedRows();
     return header('Sales report', periodSub()) +
-      '<h2>Sales</h2><table><tbody>' +
-      '<tr><td>Bookings confirmed</td><td class="r">' + confirmed.length + '</td></tr>' +
-      '<tr><td>Total sales</td><td class="r">' + rupees(salesTotal()) + '</td></tr>' +
-      '</tbody></table>' +
-      '<p class="foot">Sales count confirmed bookings only, on their check-in day, at the agreed total.</p>';
+      '<h2>Received</h2><table><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>' +
+      '<tr><td>Bookings fully paid</td><td class="r">' + paid.length + '</td></tr>' +
+      '<tr><td>Guests</td><td class="r">' + countGuests(paid) + '</td></tr>' +
+      '<tr><td>Advance received on unpaid bookings</td><td class="r">' + rupees(promisedAdvance()) + '</td></tr>' +
+      '</tbody><tfoot><tr><td>Money received</td><td class="r">' + rupees(receivedTotal()) + '</td></tr></tfoot></table>' +
+      '<h2>Promised</h2><table><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>' +
+      '<tr><td>Bookings not fully paid yet</td><td class="r">' + promised.length + '</td></tr>' +
+      '<tr><td>Agreed total</td><td class="r">' + rupees(promisedAgreed()) + '</td></tr>' +
+      '<tr><td>Advance already received</td><td class="r">' + rupees(promisedAdvance()) + '</td></tr>' +
+      '</tbody><tfoot><tr><td>Still to collect</td><td class="r">' + rupees(promisedToCollect()) + '</td></tr></tfoot></table>' +
+      '<p class="foot">Received counts fully paid bookings at their agreed total, plus the advance already paid on bookings not yet fully paid. The advance inside a fully paid total is not added twice. Promised counts the rest of those bookings, less the advance.</p>';
   }
 
   function expenseSummaryTable(s) {
@@ -479,16 +522,16 @@
   }
 
   function fullDoc() {
-    var sales = salesTotal();
+    var received = receivedTotal();
     var s = state.sheet;
-    var exp = s ? s.total : 0;
     var running = s ? s.netCosts : 0;
-    var summary = '<div class="sum"><div><span>Sales (confirmed)</span><span>' + rupees(sales) + '</span></div>' +
+    var summary = '<div class="sum"><div><span>Received (paid totals + advances)</span><span>' + rupees(received) + '</span></div>' +
+      '<div><span>Promised, still to collect</span><span>' + rupees(promisedToCollect()) + '</span></div>' +
       '<div><span>Running expenses</span><span>− ' + rupees(s ? s.runningExpenses : 0) + '</span></div>' +
       '<div><span>Salaries and wages</span><span>− ' + rupees(s ? s.salaries : 0) + '</span></div>' +
       '<div><span>Food and groceries (shown, not deducted in net)</span><span>' + rupees(s ? s.food || 0 : 0) + '</span></div>' +
       '<div><span>Assets (shown, not deducted in net)</span><span>' + rupees(s ? s.assets : 0) + '</span></div>' +
-      '<div class="grand"><span>Net for the month</span><span>' + rupees(sales - running) + '</span></div></div>';
+      '<div class="grand"><span>Net for the month</span><span>' + rupees(received - running) + '</span></div></div>';
     return header('Monthly statement', periodSub()) +
       '<h2>Summary</h2>' + summary +
       '<h2>Expenses</h2>' + expenseSummaryTable(s);
@@ -498,22 +541,30 @@
   el.month.addEventListener('change', loadMonth);
   el.refresh.addEventListener('click', loadMonth);
 
-  var summaryTabs = document.querySelectorAll('.acc__tab');
+  var summaryTabs = document.querySelectorAll('#summary-panel .acc__tab');
   for (var ti = 0; ti < summaryTabs.length; ti++) {
     summaryTabs[ti].addEventListener('click', function () {
       setView(this.getAttribute('data-view'));
     });
   }
 
+  var salesTabs = document.querySelectorAll('#sales-panel .acc__tab');
+  for (var si = 0; si < salesTabs.length; si++) {
+    salesTabs[si].addEventListener('click', function () {
+      setSalesView(this.getAttribute('data-sales'));
+    });
+  }
+
   /* Opens WhatsApp with a short summary. WhatsApp asks which chat or group to send it to. */
   el.share.addEventListener('click', function () {
-    var sales = salesTotal();
+    var received = receivedTotal();
     var s = state.sheet;
     var lines = [
       'EKA Forest, ' + monthTitle(state.month),
-      'Sales: ' + rupees(sales),
+      'Received: ' + rupees(received),
+      'Promised to collect: ' + rupees(promisedToCollect()),
       'Expenses: ' + (s ? rupees(s.total) : 'not available'),
-      'Net: ' + (s ? rupees(sales - s.netCosts) : 'not available')
+      'Net: ' + (s ? rupees(received - s.netCosts) : 'not available')
     ];
     window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
   });
