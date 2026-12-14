@@ -12,7 +12,7 @@
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
-<link rel="stylesheet" href="../../assets/accounts.css?v=6">
+<link rel="stylesheet" href="../../assets/accounts.css?v=7">
 </head>
 <body>
 
@@ -67,7 +67,8 @@
     <p class="acc__error" id="acc-error" role="alert" hidden></p>
 
     <div class="acc__kpis">
-      <div class="kpi kpi--money"><p class="kpi__label">Sales (confirmed)</p><p class="kpi__value" id="k-sales">₹0</p></div>
+      <div class="kpi kpi--money"><p class="kpi__label">Sales (received)</p><p class="kpi__value" id="k-sales">₹0</p></div>
+      <div class="kpi"><p class="kpi__label">Promised (to collect)</p><p class="kpi__value" id="k-promised">₹0</p></div>
       <div class="kpi"><p class="kpi__label">Expenses</p><p class="kpi__value" id="k-exp">₹0</p></div>
       <div class="kpi"><p class="kpi__label">Net</p><p class="kpi__value" id="k-net">₹0</p></div>
     </div>
@@ -95,9 +96,8 @@
                 <th scope="col">Week</th>
                 <th scope="col">Bookings</th>
                 <th scope="col">Guests</th>
-                <th scope="col" class="acc__num">Advance</th>
-                <th scope="col" class="acc__num">Sales</th>
-                <th scope="col" class="acc__num">Balance</th>
+                <th scope="col" class="acc__num">Received</th>
+                <th scope="col" class="acc__num">Promised</th>
               </tr>
             </thead>
             <tbody id="weekly-rows"></tbody>
@@ -106,39 +106,68 @@
                 <th scope="row">Month total</th>
                 <td id="week-bookings">0</td>
                 <td id="week-guests">0</td>
-                <td class="acc__num" id="week-advance">₹0</td>
-                <td class="acc__num" id="week-sales">₹0</td>
-                <td class="acc__num" id="week-balance">₹0</td>
+                <td class="acc__num" id="week-received">₹0</td>
+                <td class="acc__num" id="week-promised">₹0</td>
               </tr>
             </tfoot>
           </table>
         </div>
-        <p class="panel__note">Weekly sales count confirmed bookings by check-in date. Expenses are recorded monthly, so they stay in the monthly view.</p>
+        <p class="panel__note">Weekly received counts fully paid bookings, plus the advance already paid on bookings not fully paid, by check-in date. Promised is what the other confirmed bookings still owe. Expenses are recorded monthly, so they stay in the monthly view.</p>
       </div>
     </section>
 
-    <!-- ---------- 1. Sales (automatic) ---------- -->
-    <section class="panel">
+    <!-- ---------- 1. Sales: paid and promised ---------- -->
+    <section class="panel" id="sales-panel">
       <div class="panel__head">
         <h2 class="h3">1. Sales <span class="acc__tag">from confirmed bookings</span></h2>
         <div class="acc__btns">
+          <div class="acc__tabs" role="tablist" aria-label="Sales view">
+            <button class="acc__tab is-active" type="button" data-sales="paid" role="tab" aria-selected="true">Paid</button>
+            <button class="acc__tab" type="button" data-sales="promised" role="tab" aria-selected="false">Promised</button>
+          </div>
           <button class="btn btn--small btn--text" type="button" id="dl-sales">Download sales PDF</button>
         </div>
       </div>
-      <div class="tablewrap">
-        <table class="booktable">
-          <thead>
-            <tr><th scope="col">Item</th><th scope="col" class="acc__num">Amount</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Bookings confirmed</td><td class="acc__num" id="sales-count">0</td></tr>
-            <tr><td>Waiting for confirmation (not counted)</td><td class="acc__num" id="sales-waiting">₹0</td></tr>
-          </tbody>
-          <tfoot>
-            <tr><th scope="row">Total sales</th><th class="acc__num" id="sales-total">₹0</th></tr>
-          </tfoot>
-        </table>
+
+      <div id="sales-paid">
+        <div class="tablewrap">
+          <table class="booktable">
+            <thead>
+              <tr><th scope="col">Item</th><th scope="col" class="acc__num">Amount</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Bookings fully paid</td><td class="acc__num" id="paid-count">0</td></tr>
+              <tr><td>Guests in those bookings</td><td class="acc__num" id="paid-guests">0</td></tr>
+              <tr><td>Advance received on unpaid bookings</td><td class="acc__num" id="paid-advance">₹0</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><th scope="row">Money received</th><th class="acc__num" id="paid-total">₹0</th></tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="panel__note">Received is the agreed total of bookings ticked fully paid, plus the advance already paid on bookings that are not fully paid yet. The advance inside a fully paid booking is part of its total, so it is not added twice.</p>
       </div>
+
+      <div id="sales-promised" hidden>
+        <div class="tablewrap">
+          <table class="booktable">
+            <thead>
+              <tr><th scope="col">Item</th><th scope="col" class="acc__num">Amount</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Bookings not fully paid yet</td><td class="acc__num" id="promised-count">0</td></tr>
+              <tr><td>Guests in those bookings</td><td class="acc__num" id="promised-guests">0</td></tr>
+              <tr><td>Agreed total</td><td class="acc__num" id="promised-agreed">₹0</td></tr>
+              <tr><td>Advance already received</td><td class="acc__num" id="promised-advance">₹0</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><th scope="row">Still to collect</th><th class="acc__num" id="promised-total">₹0</th></tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="panel__note">Promised is the agreed total of confirmed bookings that are not ticked fully paid, less any advance already paid. It is money owed, not money in hand.</p>
+      </div>
+
       <p class="panel__note" id="sales-note"></p>
     </section>
 
@@ -175,8 +204,7 @@
       <p class="panel__note">Sales, expenses and other items on one page. Use your browser's “Save as PDF” option in the print window.</p>
     </div>
 
-    <p class="acc__note" id="sales-diff" hidden></p>
-    <p class="dash__foot">Sales are the agreed total of confirmed bookings checking in this month. Expenses come from the expenses data for the selected month.</p>
+    <p class="dash__foot">Received is the agreed total of fully paid bookings plus the advance already paid on the others. Promised is what those other confirmed bookings still owe. Net is received minus running expenses.</p>
   </section>
 
   <div class="dash-loading" id="loading" hidden>
@@ -190,6 +218,6 @@
 </footer>
 
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/accounts.js?v=18" defer></script>
+<script src="../../assets/accounts.js?v=20" defer></script>
 </body>
 </html>
