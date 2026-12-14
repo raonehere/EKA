@@ -63,7 +63,7 @@
   var state = {
     key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0,
     view: 'monthly', salesView: 'paid',
-    alerts: [], alertText: '', alertOver: {}, alertLearned: {}
+    alerts: [], alertText: '', alertOver: {}, alertLearned: {}, bankSkipped: 0
   };
 
   /* ---------------- helpers ---------------------------------------------- */
@@ -499,12 +499,12 @@
   /* Keyword rules, checked in order, first match wins. The owner can correct
      any alert by picking a different category in the list. */
   var RULES = [
-    { category: 'transfer', re: /\bSELF\b|\bOWN (?:A\/C|ACCOUNT)\b|TRANSFER (?:TO|FROM) (?:OWN|SELF)/ },
+    { category: 'transfer', re: /\bSELF\b|\bOWN (?:A\/C|ACCOUNT)\b|TRANSFER (?:TO|FROM) (?:OWN|SELF)|\b(?:TO|FROM) ACCOUNT\b/ },
     { category: 'food', re: /SWIGGY|ZOMATO|BIGBASKET|BLINKIT|ZEPTO|D-?MART|GROCERY|GROCERIES|VEGETABLE|MILK|AMUL|BAKERY|SUPERMARKET|PROVISION|RESTAURANT|CAFE|TEA SHOP/ },
     { category: 'salaries', re: /SALARY|SALARIES|\bWAGES?\b|\bSTAFF\b|\bBONUS\b/ },
     { category: 'utilities', re: /\bKSEB\b|ELECTRIC(?:ITY| BOARD)?|WATER (?:AUTHORITY|BILL)|JIO|AIRTEL|BSNL|VODAFONE|BROADBAND|FIBRE|FIBER|INTERNET|RECHARGE|\bLPG\b|GAS BOOKING/ },
     { category: 'fuel', re: /PETROL|DIESEL|FUEL|INDIAN OIL|HPCL|BPCL|IOCL|BHARAT PETRO|SHELL|PETROLEUM/ },
-    { category: 'travel', re: /UBER|OLA CABS|RAPIDO|IRCTC|RAILWAY|KSRTC|\bBUS\b|AIRLINES|INDIGO|FASTAG|TOLL/ },
+    { category: 'travel', re: /UBER|OLA CABS|RAPIDO|IRCTC|RAILWAY|KSRTC|\bBUS\b|AIRLINES|INDIGO|FASTAG|TOLL|TRANSPORT|TRAVELS|TOURS|TAXI/ },
     { category: 'maintenance', re: /HARDWARE|PAINT|CEMENT|PLUMB|ELECTRICIAN|CARPENTER|REPAIR|MAINTENANCE|\bTILES?\b|TIMBER|PLYWOOD|WELD|MASON/ },
     { category: 'supplies', re: /STATIONERY|CLEANING|DETERGENT|SOAP|TISSUE|CANDLE|LINEN|TOWEL|GARDEN/ },
     { category: 'assets', re: /AMAZON|FLIPKART|DECATHLON|FURNITURE|BEDDING|MATTRESS|TENT|SOLAR|INVERTER|MACHINE|EQUIPMENT|APPLIANCE/ },
@@ -564,23 +564,33 @@
       .toUpperCase();
   }
 
+  /* Names HDFC's own boilerplate must not become a merchant. */
+  var NAME_STOP = /\b(?:DEAR|CUSTOMER|GREETINGS|HDFC|BANK|WRITING|INFORM|SUCCESSFULLY|CREDITED|DEBITED|TRANSACTION|DETAILS|ACCOUNT|ENDING|YOUR|THE|HAS|BEEN|FROM|TO|UPI|VPA|REFERENCE)\b/i;
+  function looksLikeName(v) {
+    if (!v || v.length > 48) return false;
+    if (/[!?]/.test(v)) return false;
+    if (/\bRS\.?\s?\d/i.test(v)) return false;
+    if (/\d{4,}/.test(v)) return false;
+    return !NAME_STOP.test(v);
+  }
+
   /* Merchant or VPA name. HDFC puts the shop or payer in brackets, and writes
      "to VPA …", "towards VPA …", "at …" or "from VPA …". */
   function alertMerchant(line) {
     var m = line.match(/\(([^)]{2,48})\)/);
     if (m) return tidyName(m[1]);
     var pats = [
-      /\s(?:towards|to)\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
+      /\s(?:towards|to)\s+vpa\s+([^.,;]{2,60})/i,
       /\svia\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
-      /\sfrom\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
-      /\sat\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i
+      /\sfrom\s+vpa\s+([^.,;]{2,60})/i,
+      /\sat\s+([^.,;]{2,60})/i,
+      /\s(?:towards|to)\s+(?:upi\s+)?([^.,;]{2,60})/i
     ];
     for (var i = 0; i < pats.length; i++) {
       var hit = line.match(pats[i]);
       if (!hit) continue;
       var v = tidyName(hit[1]);
-      if (!v || /^(?:YOUR|THE|A|AN)\b/i.test(v)) continue;
-      return v;
+      if (looksLikeName(v)) return v;
     }
     return '';
   }
@@ -608,11 +618,12 @@
       if (!direction) return;
       var t = {
         date: alertDate(s),
-        merchant: alertMerchant(s) || 'HDFC alert',
+        merchant: alertMerchant(s),
         amount: amount,
         direction: direction,
         raw: s
       };
+      if (!t.merchant) t.merchant = direction === 'credit' ? 'HDFC credit' : 'HDFC debit';
       t.category = alertCategory(t);
       var key = alertKey(t);
       if (seen[key]) return;
@@ -665,7 +676,13 @@
   }
 
   function bankParseText() {
-    var list = parseAlerts(state.alertText);
+    var parsed = parseAlerts(state.alertText);
+    /* Only alerts dated inside the chosen month, so a pasted list that runs
+       over a month boundary does not inflate this month. */
+    var list = parsed.filter(function (t) {
+      return !t.date || (t.date >= state.from && t.date <= state.to);
+    });
+    state.bankSkipped = parsed.length - list.length;
     list.forEach(function (t) {
       var over = state.alertOver[alertKey(t)];
       if (over && CAT_LABEL[over]) { t.category = over; return; }
@@ -745,6 +762,10 @@
     var notes = [];
     if (!state.alerts.length) {
       notes.push('Paste the HDFC alerts for ' + monthTitle(state.month) + ' above, then press Read alerts.');
+    }
+    if (state.bankSkipped) {
+      notes.push(state.bankSkipped + (state.bankSkipped === 1 ? ' alert' : ' alerts') +
+        ' dated outside ' + monthTitle(state.month) + ' ' + (state.bankSkipped === 1 ? 'was' : 'were') + ' ignored.');
     }
     if (t.review) {
       notes.push(t.review + (t.review === 1 ? ' debit has' : ' debits have') + ' no category yet. Pick one in the list; it is remembered for that name.');
@@ -968,7 +989,8 @@
     var t = state.alerts[i];
     if (!t) return;
     state.alertOver[alertKey(t)] = sel.value;
-    state.alertLearned[t.merchant] = sel.value;
+    /* Unnamed HDFC lines are not a name worth learning from. */
+    if (!/^HDFC (?:credit|debit)$/.test(t.merchant)) state.alertLearned[t.merchant] = sel.value;
     learnSave();
     bankSave();
     bankParseText();
