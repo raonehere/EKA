@@ -10,6 +10,11 @@
    Expenses   : from the expenses data (/owner/expenses?month=YYYY-MM). Shows
                 running expenses, assets, salaries and wages, and food
                 and groceries. Sales in that data are ignored.
+   Bank alerts: HDFC transaction alert emails, pasted by the owner per month.
+                Each line is parsed for amount, direction, date and merchant,
+                given a category by keyword, and grouped into a spending
+                table. Read only: it never changes sales, expenses or net.
+                Stored in this browser, per month, in localStorage.
    PDFs       : the browser print window, choose "Save as PDF".
    Live mode  : reads /owner/month and /owner/expenses from the Worker.
    Preview    : cfg.apiBase is empty, so sample numbers are shown.
@@ -47,11 +52,19 @@
     weekReceived: $('#week-received'), weekPromised: $('#week-promised'),
     expNote: $('#exp-note'), expRunning: $('#exp-running'), expAssets: $('#exp-assets'),
     expSalaries: $('#exp-salaries'), expFood: $('#exp-food'), expTotal: $('#exp-total'),
+    bankInput: $('#bank-input'), bankParse: $('#bank-parse'), bankClear: $('#bank-clear'),
+    bankError: $('#bank-error'), bankSummary: $('#bank-summary'), bankCats: $('#bank-cats'),
+    bankRows: $('#bank-rows'), bankCount: $('#bank-count'), bankSpend: $('#bank-spend'),
+    bankNote: $('#bank-note'), dlBank: $('#dl-bank'),
     dlSales: $('#dl-sales'), dlExp: $('#dl-exp'), dlFull: $('#dl-full')
   };
   if (!el.dash) return;
 
-  var state = { key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0, view: 'monthly', salesView: 'paid' };
+  var state = {
+    key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0,
+    view: 'monthly', salesView: 'paid',
+    alerts: [], alertText: '', alertOver: {}, alertLearned: {}
+  };
 
   /* ---------------- helpers ---------------------------------------------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -325,6 +338,7 @@
     if (key !== state.month) setMonth(key);
     syncPeriod();
     showError('');
+    bankLoad();
     el.accDemo.hidden = !DEMO;
 
     if (DEMO) {
@@ -460,6 +474,306 @@
     renderSummary();
   }
 
+  /* ---------------- 3. bank alerts (HDFC) -------------------------------- */
+  var BANK_STORE = 'eka-bank-';
+  var BANK_LEARN = 'eka-bank-learned';
+  var CATS = [
+    { id: 'food', label: 'Food and groceries' },
+    { id: 'salaries', label: 'Salaries and wages' },
+    { id: 'utilities', label: 'Utilities' },
+    { id: 'fuel', label: 'Fuel and transport' },
+    { id: 'maintenance', label: 'Maintenance and repairs' },
+    { id: 'supplies', label: 'Supplies and consumables' },
+    { id: 'assets', label: 'Assets and equipment' },
+    { id: 'rent', label: 'Rent and lease' },
+    { id: 'travel', label: 'Travel' },
+    { id: 'charges', label: 'Bank charges' },
+    { id: 'transfer', label: 'Transfers between own accounts' },
+    { id: 'other', label: 'Other' },
+    { id: 'income', label: 'Income received' },
+    { id: 'unclassified', label: 'Needs a category' }
+  ];
+  var CAT_LABEL = {};
+  CATS.forEach(function (c) { CAT_LABEL[c.id] = c.label; });
+
+  /* Keyword rules, checked in order, first match wins. The owner can correct
+     any alert by picking a different category in the list. */
+  var RULES = [
+    { category: 'transfer', re: /\bSELF\b|\bOWN (?:A\/C|ACCOUNT)\b|TRANSFER (?:TO|FROM) (?:OWN|SELF)/ },
+    { category: 'food', re: /SWIGGY|ZOMATO|BIGBASKET|BLINKIT|ZEPTO|D-?MART|GROCERY|GROCERIES|VEGETABLE|MILK|AMUL|BAKERY|SUPERMARKET|PROVISION|RESTAURANT|CAFE|TEA SHOP/ },
+    { category: 'salaries', re: /SALARY|SALARIES|\bWAGES?\b|\bSTAFF\b|\bBONUS\b/ },
+    { category: 'utilities', re: /\bKSEB\b|ELECTRIC(?:ITY| BOARD)?|WATER (?:AUTHORITY|BILL)|JIO|AIRTEL|BSNL|VODAFONE|BROADBAND|FIBRE|FIBER|INTERNET|RECHARGE|\bLPG\b|GAS BOOKING/ },
+    { category: 'fuel', re: /PETROL|DIESEL|FUEL|INDIAN OIL|HPCL|BPCL|IOCL|BHARAT PETRO|SHELL|PETROLEUM/ },
+    { category: 'travel', re: /UBER|OLA CABS|RAPIDO|IRCTC|RAILWAY|KSRTC|\bBUS\b|AIRLINES|INDIGO|FASTAG|TOLL/ },
+    { category: 'maintenance', re: /HARDWARE|PAINT|CEMENT|PLUMB|ELECTRICIAN|CARPENTER|REPAIR|MAINTENANCE|\bTILES?\b|TIMBER|PLYWOOD|WELD|MASON/ },
+    { category: 'supplies', re: /STATIONERY|CLEANING|DETERGENT|SOAP|TISSUE|CANDLE|LINEN|TOWEL|GARDEN/ },
+    { category: 'assets', re: /AMAZON|FLIPKART|DECATHLON|FURNITURE|BEDDING|MATTRESS|TENT|SOLAR|INVERTER|MACHINE|EQUIPMENT|APPLIANCE/ },
+    { category: 'rent', re: /\bRENT\b|LEASE/ },
+    { category: 'charges', re: /CHARGE|ANNUAL FEE|CARD FEE|SMS CHARGE|\bGST\b|PENAL|MIN(?:IMUM)? BAL/ }
+  ];
+
+  var MONTH_IX = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+  function isoDay(d, m, y) {
+    if (y < 100) y += 2000;
+    if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return '';
+    return y + '-' + pad(m) + '-' + pad(d);
+  }
+
+  /* dd-mm-yyyy, dd/mm/yy or "12 Dec 2026". HDFC writes day first. */
+  function alertDate(line) {
+    var m = line.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/);
+    if (m) {
+      var a = +m[1], b = +m[2], d = a, mo = b;
+      if (mo > 12 && d <= 12) { d = b; mo = a; }
+      var iso = isoDay(d, mo, +m[3]);
+      if (iso) return iso;
+    }
+    var t = line.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?,?\s+(\d{4})\b/i);
+    if (t) return isoDay(+t[1], MONTH_IX[t[2].slice(0, 3).toLowerCase()], +t[3]);
+    return '';
+  }
+
+  /* The first Rs. amount that is not a balance or available limit. */
+  function alertAmount(line) {
+    var re = /(?:rs\.?|inr|₹)\s*([\d][\d,]*(?:\.\d{1,2})?)/gi, m;
+    while ((m = re.exec(line))) {
+      var before = line.slice(Math.max(0, m.index - 24), m.index).toLowerCase();
+      if (/(?:avl|avail|bal|limit|lmt)/.test(before)) continue;
+      var v = parseFloat(m[1].replace(/,/g, ''));
+      if (isFinite(v) && v > 0) return v;
+    }
+    return 0;
+  }
+
+  function alertDirection(line) {
+    if (/\b(?:credited|received|refund|reversal|deposited|cash deposit)\b/i.test(line)) return 'credit';
+    if (/\b(?:debited|spent|withdrawn|withdrawal|paid|sent|purchase|charged)\b/i.test(line)) return 'debit';
+    return '';
+  }
+
+  function tidyName(s) {
+    return String(s || '')
+      .replace(/\s+on\s+\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}.*$/i, '')
+      .replace(/\s+dated\b.*$/i, '')
+      .replace(/\s+at\s+\d{1,2}:\d{2}.*$/i, '')
+      .replace(/\s+upi transaction reference.*$/i, '')
+      .replace(/[\s.,;:]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+  }
+
+  /* Merchant or VPA name. HDFC puts the shop or payer in brackets, and writes
+     "to VPA …", "towards VPA …", "at …" or "from VPA …". */
+  function alertMerchant(line) {
+    var m = line.match(/\(([^)]{2,48})\)/);
+    if (m) return tidyName(m[1]);
+    var pats = [
+      /\s(?:towards|to)\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
+      /\svia\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
+      /\sfrom\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
+      /\sat\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i
+    ];
+    for (var i = 0; i < pats.length; i++) {
+      var hit = line.match(pats[i]);
+      if (!hit) continue;
+      var v = tidyName(hit[1]);
+      if (!v || /^(?:YOUR|THE|A|AN)\b/i.test(v)) continue;
+      return v;
+    }
+    return '';
+  }
+
+  function alertCategory(t) {
+    var s = (t.merchant + ' ' + t.raw).toUpperCase();
+    for (var i = 0; i < RULES.length; i++) {
+      if (RULES[i].re.test(s)) return RULES[i].category;
+    }
+    return t.direction === 'credit' ? 'income' : 'unclassified';
+  }
+
+  function alertKey(t) { return [t.date, t.direction, t.amount, t.merchant].join('|'); }
+
+  /* One alert per line. Lines with an amount but no direction are balance
+     lines ("Avl Lmt") and are skipped. Repeats of the same alert count once. */
+  function parseAlerts(text) {
+    var out = [], seen = {};
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var s = line.replace(/\s+/g, ' ').trim();
+      if (!s || !/(?:rs\.?|inr|₹)\s*[\d]/i.test(s)) return;
+      var amount = alertAmount(s);
+      if (!amount) return;
+      var direction = alertDirection(s);
+      if (!direction) return;
+      var t = {
+        date: alertDate(s),
+        merchant: alertMerchant(s) || 'HDFC alert',
+        amount: amount,
+        direction: direction,
+        raw: s
+      };
+      t.category = alertCategory(t);
+      var key = alertKey(t);
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push(t);
+    });
+    return out;
+  }
+
+  function bankStoreKey() { return BANK_STORE + state.month; }
+
+  /* Categories the owner picked per name, remembered across months so the
+     same person or shop is grouped the same way next time. */
+  function learnLoad() {
+    state.alertLearned = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem(BANK_LEARN) || 'null');
+      if (raw && typeof raw === 'object') state.alertLearned = raw;
+    } catch (e) {}
+  }
+
+  function learnSave() {
+    if (DEMO) return;
+    try { localStorage.setItem(BANK_LEARN, JSON.stringify(state.alertLearned)); } catch (e) {}
+  }
+
+  function bankSave() {
+    if (DEMO) return;
+    try {
+      localStorage.setItem(bankStoreKey(), JSON.stringify({ text: state.alertText, over: state.alertOver }));
+    } catch (e) {}
+  }
+
+  function bankLoad() {
+    state.alertText = '';
+    state.alertOver = {};
+    learnLoad();
+    if (!DEMO) {
+      try {
+        var raw = JSON.parse(localStorage.getItem(bankStoreKey()) || 'null');
+        if (raw) {
+          state.alertText = typeof raw.text === 'string' ? raw.text : '';
+          state.alertOver = raw.over && typeof raw.over === 'object' ? raw.over : {};
+        }
+      } catch (e) {}
+    }
+    if (!state.alertText && DEMO) state.alertText = demoAlerts(state.month);
+    if (el.bankInput) el.bankInput.value = state.alertText;
+    bankParseText();
+  }
+
+  function bankParseText() {
+    var list = parseAlerts(state.alertText);
+    list.forEach(function (t) {
+      var over = state.alertOver[alertKey(t)];
+      if (over && CAT_LABEL[over]) { t.category = over; return; }
+      var learned = state.alertLearned[t.merchant];
+      if (learned && CAT_LABEL[learned]) t.category = learned;
+    });
+    list.sort(function (a, b) {
+      if (!a.date && !b.date) return 0;
+      if (!a.date) return 1;
+      if (!b.date) return -1;
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    });
+    state.alerts = list;
+    renderBank();
+  }
+
+  function bankTotals(rows) {
+    var out = { debits: 0, debitTotal: 0, creditTotal: 0, review: 0, byCat: {} };
+    rows.forEach(function (t) {
+      if (t.direction === 'credit') { out.creditTotal += t.amount; return; }
+      out.debits++;
+      out.debitTotal += t.amount;
+      var c = out.byCat[t.category] = out.byCat[t.category] || { n: 0, amount: 0 };
+      c.n++;
+      c.amount += t.amount;
+      if (t.category === 'unclassified') out.review++;
+    });
+    return out;
+  }
+
+  function bankRenderSummary(t) {
+    if (!el.bankSummary) return;
+    var cards = [
+      { label: 'Total debits', value: rupees(t.debitTotal), note: t.debits + (t.debits === 1 ? ' alert' : ' alerts'), money: true },
+      { label: 'Credited', value: rupees(t.creditTotal), note: 'money in', money: true },
+      { label: 'Alerts read', value: String(state.alerts.length), note: monthTitle(state.month) },
+      { label: 'Need a category', value: String(t.review), note: t.review ? 'pick one in the list below' : 'all sorted', warn: t.review > 0 }
+    ];
+    el.bankSummary.innerHTML = cards.map(function (c) {
+      return '<div class="acc__stat' + (c.money ? ' acc__stat--money' : '') + (c.warn ? ' acc__stat--warn' : '') + '">' +
+        '<span>' + esc(c.label) + '</span>' +
+        '<strong>' + esc(c.value) + '</strong>' +
+        '<small>' + esc(c.note) + '</small></div>';
+    }).join('');
+  }
+
+  function renderBank() {
+    if (!el.bankRows) return;
+    var t = bankTotals(state.alerts);
+    bankRenderSummary(t);
+
+    var order = Object.keys(t.byCat).sort(function (a, b) { return t.byCat[b].amount - t.byCat[a].amount; });
+    el.bankCats.innerHTML = order.length ? order.map(function (id) {
+      var c = t.byCat[id];
+      return '<tr' + (id === 'unclassified' ? ' class="acc__out"' : '') + '>' +
+        '<td data-label="Category">' + esc(CAT_LABEL[id] || id) + '</td>' +
+        '<td data-label="Alerts" class="acc__num">' + c.n + '</td>' +
+        '<td data-label="Amount" class="acc__num">' + rupees(c.amount) + '</td></tr>';
+    }).join('') : '<tr><td colspan="3" class="acc__empty">No alerts pasted for ' +
+      esc(monthTitle(state.month)) + ' yet.</td></tr>';
+    el.bankCount.textContent = String(t.debits);
+    el.bankSpend.textContent = rupees(t.debitTotal);
+
+    el.bankRows.innerHTML = state.alerts.map(function (a, i) {
+      var options = CATS.map(function (c) {
+        return '<option value="' + c.id + '"' + (c.id === a.category ? ' selected' : '') + '>' + esc(c.label) + '</option>';
+      }).join('');
+      return '<tr data-i="' + i + '">' +
+        '<td data-label="Date">' + (a.date ? esc(shortDate(a.date)) : '—') + '</td>' +
+        '<td data-label="Description" class="acc__desc">' + esc(a.merchant) + '</td>' +
+        '<td data-label="Type"><span class="acc__type acc__type--' + a.direction + '">' +
+          (a.direction === 'credit' ? 'Credit' : 'Debit') + '</span></td>' +
+        '<td data-label="Amount" class="acc__num">' + rupees(a.amount) + '</td>' +
+        '<td data-label="Category"><select aria-label="Category for ' + esc(a.merchant) + '">' + options + '</select></td></tr>';
+    }).join('');
+
+    var notes = [];
+    if (!state.alerts.length) {
+      notes.push('Paste the HDFC alerts for ' + monthTitle(state.month) + ' above, then press Read alerts.');
+    }
+    if (t.review) {
+      notes.push(t.review + (t.review === 1 ? ' debit has' : ' debits have') + ' no category yet. Pick one in the list; it is remembered for that name.');
+    }
+    if (Object.keys(state.alertLearned).length) {
+      notes.push('Names you have categorised before are grouped the same way in every month.');
+    }
+    if (t.byCat.transfer) notes.push('Transfers between your own accounts are listed but are not a cost.');
+    notes.push('Debits are card spends, UPI payments and withdrawals; credits are guest payments and refunds.');
+    el.bankNote.textContent = notes.join(' ');
+  }
+
+  function demoAlerts(key) {
+    function d(n) {
+      var s = dayDate(key, Math.min(n, daysIn(key))).split('-');
+      return s[2] + '-' + s[1] + '-' + s[0];
+    }
+    return [
+      'Rs.1,480.00 has been credited to your account ending 5678 from VPA meera@okhdfcbank (MEERA NAIR) on ' + d(3) + '.',
+      'Rs.640.00 has been debited from your account ending 5678 to VPA swiggy@axisbank (SWIGGY) on ' + d(5) + '.',
+      'Rs.2,350.00 has been debited from your account ending 5678 to VPA kseb@hdfcbank (KSEB) on ' + d(7) + '.',
+      'Rs.1,000.00 has been debited from your account ending 5678 to VPA fuel@hdfcbank (INDIAN OIL PETROL PUMP) on ' + d(9) + '.',
+      'Rs.4,200.00 has been debited from your account ending 5678 to VPA hardware@hdfcbank (MUNNAR HARDWARE) on ' + d(11) + '.',
+      'Rs.12,000.00 has been debited from your account ending 5678 to VPA staff@hdfcbank (MAHESH KUMAR) on ' + d(12) + '.',
+      'Rs.3,330.00 has been credited to your account ending 5678 from VPA arjun@okhdfcbank (ARJUN AND FAMILY) on ' + d(12) + '.',
+      'Rs.850.00 has been debited from your account ending 5678 to VPA shop@hdfcbank (JSB TRADERS) on ' + d(14) + '.'
+    ].join('\n');
+  }
+
   /* ---------------- printed documents ------------------------------------ */
   function printDoc(title, body) {
     var frame = document.createElement('iframe');
@@ -537,6 +851,36 @@
       '<h2>Expenses</h2>' + expenseSummaryTable(s);
   }
 
+  function bankDoc() {
+    var t = bankTotals(state.alerts);
+    var order = Object.keys(t.byCat).sort(function (a, b) { return t.byCat[b].amount - t.byCat[a].amount; });
+    var catsTable = order.length
+      ? '<table><thead><tr><th>Category</th><th class="r">Alerts</th><th class="r">Amount</th></tr></thead><tbody>' +
+        order.map(function (id) {
+          return '<tr><td>' + esc(CAT_LABEL[id] || id) + '</td><td class="r">' + t.byCat[id].n +
+            '</td><td class="r">' + rupees(t.byCat[id].amount) + '</td></tr>';
+        }).join('') +
+        '</tbody><tfoot><tr><td>Total debits</td><td class="r">' + t.debits +
+        '</td><td class="r">' + rupees(t.debitTotal) + '</td></tr></tfoot></table>'
+      : '<p>No alerts pasted for this month.</p>';
+
+    var alertsTable = state.alerts.length
+      ? '<table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="r">Amount</th><th>Category</th></tr></thead><tbody>' +
+        state.alerts.map(function (a) {
+          return '<tr><td>' + esc(a.date ? shortDate(a.date) : '—') + '</td><td>' + esc(a.merchant) + '</td><td>' +
+            (a.direction === 'credit' ? 'Credit' : 'Debit') + '</td><td class="r">' + rupees(a.amount) + '</td><td>' +
+            esc(CAT_LABEL[a.category] || a.category) + '</td></tr>';
+        }).join('') +
+        '</tbody></table>'
+      : '';
+
+    return header('Bank alerts', periodSub()) +
+      '<h2>Spending by category</h2>' + catsTable +
+      '<h2>Alerts</h2>' + alertsTable +
+      '<p class="foot">Credited: ' + esc(rupees(t.creditTotal)) + '. Parsed from HDFC alert emails pasted by the owner. ' +
+      'These category totals are for reference and do not change the expenses or net figures in the monthly accounts.</p>';
+  }
+
   /* ---------------- events ----------------------------------------------- */
   el.month.addEventListener('change', loadMonth);
   el.refresh.addEventListener('click', loadMonth);
@@ -582,9 +926,60 @@
   el.dlExp.addEventListener('click', function () { printDoc('Expenses ' + periodLabel(), expensesDoc()); });
   el.dlFull.addEventListener('click', function () { printDoc('Monthly statement ' + periodLabel(), fullDoc()); });
 
+  /* ---------------- bank alerts ------------------------------------------ */
+  function bankError(msg) {
+    el.bankError.textContent = msg || '';
+    el.bankError.hidden = !msg;
+  }
+
+  if (el.bankInput) el.bankInput.addEventListener('input', function () {
+    state.alertText = el.bankInput.value;
+    bankSave();
+  });
+
+  if (el.bankParse) el.bankParse.addEventListener('click', function () {
+    state.alertText = el.bankInput.value;
+    bankSave();
+    bankParseText();
+    var raw = state.alertText.trim();
+    if (raw && !state.alerts.length) {
+      bankError('No alerts found in that text. Each line should contain Rs. and say debited, credited, spent or withdrawn.');
+    } else {
+      bankError('');
+    }
+  });
+
+  if (el.bankClear) el.bankClear.addEventListener('click', function () {
+    state.alertText = '';
+    state.alertOver = {};
+    el.bankInput.value = '';
+    bankError('');
+    bankSave();
+    bankParseText();
+  });
+
+  /* Correcting a category is remembered for this month in this browser. */
+  if (el.bankRows) el.bankRows.addEventListener('change', function (e) {
+    var sel = e.target;
+    if (!sel || sel.tagName !== 'SELECT') return;
+    var tr = sel.parentNode;
+    while (tr && tr.tagName !== 'TR') tr = tr.parentNode;
+    var i = tr ? +tr.getAttribute('data-i') : -1;
+    var t = state.alerts[i];
+    if (!t) return;
+    state.alertOver[alertKey(t)] = sel.value;
+    state.alertLearned[t.merchant] = sel.value;
+    learnSave();
+    bankSave();
+    bankParseText();
+  });
+
+  if (el.dlBank) el.dlBank.addEventListener('click', function () { printDoc('Bank alerts ' + periodLabel(), bankDoc()); });
+
   /* ---------------- boot ------------------------------------------------- */
   (function boot() {
     el.month.value = currentMonth();
+    setMonth(el.month.value);
     var fromUrl = new URLSearchParams(location.search).get('k');
     if (fromUrl) {
       state.key = fromUrl;
