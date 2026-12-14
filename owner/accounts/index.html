@@ -12,7 +12,7 @@
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
 <link rel="stylesheet" href="../../assets/owner.css">
-<link rel="stylesheet" href="../../assets/accounts.css?v=8">
+<link rel="stylesheet" href="../../assets/accounts.css?v=7">
 </head>
 <body>
 
@@ -198,57 +198,6 @@
       </div>
     </section>
 
-    <!-- ---------- 3. Bank alerts (HDFC) ---------- -->
-    <section class="panel" id="bank-panel">
-      <div class="panel__head">
-        <h2 class="h3">3. Bank alerts <span class="acc__tag">from HDFC emails</span></h2>
-        <div class="acc__btns">
-          <button class="btn btn--small btn--text" type="button" id="dl-bank">Download alerts PDF</button>
-        </div>
-      </div>
-
-      <p class="panel__note">Reads HDFC transaction alert emails, one alert per line, and groups the money going out into categories. This panel is read only: sales, expenses and net above still come from bookings and your expenses data.</p>
-
-      <div class="acc__paste">
-        <label class="field">
-          <span class="field__label">Paste HDFC alerts for this month</span>
-          <textarea id="bank-input" spellcheck="false" placeholder="Rs.1,234.00 has been debited from your account ending 5678 to VPA swiggy@axisbank (SWIGGY) on 12-12-2026&#10;Rs.2,000.00 has been credited to your account ending 5678 from VPA arjun@okhdfcbank (ARJUN NAIR) on 14-12-2026"></textarea>
-        </label>
-        <div class="acc__btns">
-          <button class="btn btn--small" type="button" id="bank-parse">Read alerts</button>
-          <button class="btn btn--small btn--text" type="button" id="bank-clear">Clear this month</button>
-        </div>
-        <p class="panel__note">In Gmail, search <code>from:hdfcbank alert</code> for the month, open each alert, and copy the line that starts with <strong>Rs.</strong>. Pasting the same alert twice counts it once. The text stays in this browser.</p>
-      </div>
-
-      <p class="acc__error" id="bank-error" role="alert" hidden></p>
-
-      <div class="acc__summary" id="bank-summary"></div>
-
-      <h3 class="acc__sub">Spending by category</h3>
-      <div class="tablewrap">
-        <table class="booktable">
-          <thead>
-            <tr><th scope="col">Category</th><th scope="col" class="acc__num">Alerts</th><th scope="col" class="acc__num">Amount</th></tr>
-          </thead>
-          <tbody id="bank-cats"></tbody>
-          <tfoot>
-            <tr><th scope="row">Total debits</th><td class="acc__num" id="bank-count">0</td><td class="acc__num" id="bank-spend">₹0</td></tr>
-          </tfoot>
-        </table>
-      </div>
-
-      <h3 class="acc__sub">Alerts</h3>
-      <div class="tablewrap">
-        <table class="booktable">
-          <thead>
-            <tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Type</th><th scope="col" class="acc__num">Amount</th><th scope="col">Category</th></tr>
-          </thead>
-          <tbody id="bank-rows"></tbody>
-        </table>
-      </div>
-      <p class="panel__note" id="bank-note"></p>
-    </section>
 
     <div class="acc__full">
       <button class="btn" type="button" id="dl-full">Download full monthly statement (PDF)</button>
@@ -269,6 +218,6 @@
 </footer>
 
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/accounts.js?v=21" defer></script>
+<script src="../../assets/accounts.js?v=20" defer></script>
 </body>
 </html>

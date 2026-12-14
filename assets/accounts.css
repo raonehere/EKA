@@ -34,7 +34,6 @@
 .acc__stat strong{display:block;margin-top:5px;font:400 22px/1.15 var(--f-head);color:var(--brown);font-variant-numeric:tabular-nums}
 .acc__stat small{display:block;margin-top:4px;font-size:11.5px;line-height:16px;opacity:.66}
 .acc__stat--money strong{color:#2f4a2d}
-.acc__stat--warn strong{color:#8c2f1f}
 .acc__week-current td{background:rgba(165,90,28,.07)}
 .acc__week-current td:first-child{font-weight:600}
 #summary-weekly[hidden],#summary-monthly[hidden]{display:none}
@@ -61,30 +60,6 @@
 
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* ----- 3. bank alerts (HDFC) ----- */
-.acc__paste{margin:0 0 18px}
-.acc__paste textarea{
-  display:block;width:100%;min-height:132px;resize:vertical;
-  font:400 13px/20px var(--f-body);color:var(--brown);
-  background:rgba(233,237,239,.35);border:1px solid rgba(101,67,48,.32);border-radius:10px;padding:10px 12px;
-}
-.acc__paste textarea:focus{outline:none;border-color:var(--brown);background:rgba(233,237,239,.7)}
-.acc__paste .acc__btns{margin:10px 0 8px}
-.acc__paste .panel__note{margin:0}
-.acc__type{
-  display:inline-block;padding:4px 9px;border-radius:999px;
-  font:400 10px/1 var(--f-head);letter-spacing:.12em;text-transform:uppercase;
-  border:1px solid rgba(101,67,48,.3);opacity:.85;white-space:nowrap;
-}
-.acc__type--debit{color:#8c2f1f;border-color:rgba(140,47,31,.4);background:rgba(140,47,31,.06)}
-.acc__type--credit{color:#2f4a2d;border-color:rgba(47,74,45,.4);background:rgba(47,74,45,.08)}
-#bank-rows select{
-  width:100%;min-width:160px;font:400 13px/18px var(--f-body);color:var(--brown);
-  background:rgba(233,237,239,.35);border:1px solid rgba(101,67,48,.32);border-radius:8px;padding:6px 8px;
-}
-#bank-rows select:focus{outline:none;border-color:var(--brown);background:rgba(233,237,239,.7)}
-#bank-rows td{vertical-align:top}
-#bank-rows .acc__desc{max-width:260px;overflow-wrap:anywhere}
 .acc__full{margin:8px 0 0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .acc__full .panel__note{margin:0}
 
