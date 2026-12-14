@@ -63,7 +63,7 @@
   var state = {
     key: '', month: '', from: '', to: '', rows: [], sheet: null, sheetSeq: 0,
     view: 'monthly', salesView: 'paid',
-    alerts: [], alertText: '', alertOver: {}
+    alerts: [], alertText: '', alertOver: {}, alertLearned: {}
   };
 
   /* ---------------- helpers ---------------------------------------------- */
@@ -476,6 +476,7 @@
 
   /* ---------------- 3. bank alerts (HDFC) -------------------------------- */
   var BANK_STORE = 'eka-bank-';
+  var BANK_LEARN = 'eka-bank-learned';
   var CATS = [
     { id: 'food', label: 'Food and groceries' },
     { id: 'salaries', label: 'Salaries and wages' },
@@ -556,21 +557,23 @@
       .replace(/\s+on\s+\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}.*$/i, '')
       .replace(/\s+dated\b.*$/i, '')
       .replace(/\s+at\s+\d{1,2}:\d{2}.*$/i, '')
+      .replace(/\s+upi transaction reference.*$/i, '')
       .replace(/[\s.,;:]+$/, '')
       .replace(/\s+/g, ' ')
       .trim()
       .toUpperCase();
   }
 
-  /* Merchant or VPA name. HDFC puts the shop or payer in brackets. */
+  /* Merchant or VPA name. HDFC puts the shop or payer in brackets, and writes
+     "to VPA …", "towards VPA …", "at …" or "from VPA …". */
   function alertMerchant(line) {
     var m = line.match(/\(([^)]{2,48})\)/);
     if (m) return tidyName(m[1]);
     var pats = [
+      /\s(?:towards|to)\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
       /\svia\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
       /\sfrom\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
-      /\sat\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i,
-      /\sto\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i
+      /\sat\s+(?:vpa\s+|upi\s+)?([^.,;]{2,60})/i
     ];
     for (var i = 0; i < pats.length; i++) {
       var hit = line.match(pats[i]);
@@ -621,6 +624,21 @@
 
   function bankStoreKey() { return BANK_STORE + state.month; }
 
+  /* Categories the owner picked per name, remembered across months so the
+     same person or shop is grouped the same way next time. */
+  function learnLoad() {
+    state.alertLearned = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem(BANK_LEARN) || 'null');
+      if (raw && typeof raw === 'object') state.alertLearned = raw;
+    } catch (e) {}
+  }
+
+  function learnSave() {
+    if (DEMO) return;
+    try { localStorage.setItem(BANK_LEARN, JSON.stringify(state.alertLearned)); } catch (e) {}
+  }
+
   function bankSave() {
     if (DEMO) return;
     try {
@@ -631,6 +649,7 @@
   function bankLoad() {
     state.alertText = '';
     state.alertOver = {};
+    learnLoad();
     if (!DEMO) {
       try {
         var raw = JSON.parse(localStorage.getItem(bankStoreKey()) || 'null');
@@ -649,7 +668,9 @@
     var list = parseAlerts(state.alertText);
     list.forEach(function (t) {
       var over = state.alertOver[alertKey(t)];
-      if (over && CAT_LABEL[over]) t.category = over;
+      if (over && CAT_LABEL[over]) { t.category = over; return; }
+      var learned = state.alertLearned[t.merchant];
+      if (learned && CAT_LABEL[learned]) t.category = learned;
     });
     list.sort(function (a, b) {
       if (!a.date && !b.date) return 0;
@@ -726,7 +747,10 @@
       notes.push('Paste the HDFC alerts for ' + monthTitle(state.month) + ' above, then press Read alerts.');
     }
     if (t.review) {
-      notes.push(t.review + (t.review === 1 ? ' debit has' : ' debits have') + ' no category yet. Pick one in the list to correct it.');
+      notes.push(t.review + (t.review === 1 ? ' debit has' : ' debits have') + ' no category yet. Pick one in the list; it is remembered for that name.');
+    }
+    if (Object.keys(state.alertLearned).length) {
+      notes.push('Names you have categorised before are grouped the same way in every month.');
     }
     if (t.byCat.transfer) notes.push('Transfers between your own accounts are listed but are not a cost.');
     notes.push('Debits are card spends, UPI payments and withdrawals; credits are guest payments and refunds.');
@@ -944,6 +968,8 @@
     var t = state.alerts[i];
     if (!t) return;
     state.alertOver[alertKey(t)] = sel.value;
+    state.alertLearned[t.merchant] = sel.value;
+    learnSave();
     bankSave();
     bankParseText();
   });
