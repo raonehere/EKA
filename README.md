@@ -17,15 +17,20 @@ Then open http://localhost:8080/
 
 The public `/book/` page currently shows a coming-soon screen. The availability calendar and booking flow below stays in the repo for when booking opens.
 
-`/book/` is the availability calendar and booking flow: pick nights → guest
-details → **advance (₹1,000 one guest, ₹2,000 two or more)** → pay by UPI and upload the screenshot →
-confirmation. The form is split into four steps: guests and dates, your details,
-ID proof, then stay and finish.
+`/book/form/` is the availability calendar and booking flow: pick nights → guest
+details → **advance (₹1,000 one guest, ₹2,000 two or more)** → confirmation.
+The form is split into four steps: guests and dates, your details, ID proof,
+then review. No payment is taken while booking; the last page shows the payment
+summary (advance due) and a button to send the payment screenshot on WhatsApp.
+The UPI QR/ID block is hidden for now; to restore it see
+`docs/upi-payment-block.md`.
 
 - Availability and bookings live in a **Notion** database.
-- No payment gateway: the page shows a UPI QR for the exact advance and the guest
-  uploads a screenshot, which the Worker files in the Notion row. You check the
-  credit and set `Booking status = Confirmed` by hand.
+- No payment gateway: the guest pays the advance by UPI (details shared on
+  WhatsApp) and sends the screenshot to the EKA WhatsApp number. You check the
+  credit, confirm the guest on WhatsApp and set `Booking status = Confirmed` by
+  hand. (The Worker still has a `/bookings/screenshot` upload endpoint, but the
+  page no longer calls it.)
 - Because GitHub Pages is static, both are reached through a small
   **Cloudflare Worker** in `worker/`. Secrets stay there, never in this repo.
 - Notion column names live in one `FIELDS` map at the top of `worker/index.js`.

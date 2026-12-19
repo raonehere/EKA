@@ -5,14 +5,16 @@ talks to a small Cloudflare Worker, and the Worker is the only thing that knows
 your Notion token.
 
 There is **no payment gateway**. The guest pays a fixed advance (₹1,000 for one
-guest, ₹2,000 for two or more) by UPI, uploads the screenshot, and the Worker
-files it in your Notion row so you can check the credit yourself.
+guest, ₹2,000 for two or more) by UPI. The last step shows the payment summary
+and a WhatsApp button; the guest asks for the UPI details on WhatsApp and sends
+the screenshot there so you can check the credit and confirm the row in Notion.
+The on-page UPI QR/ID block is saved in `docs/upi-payment-block.md`.
 
 ```
 Guest
-  → /book/  (GitHub Pages: calendar, form, UPI QR, screenshot upload)
+  → /book/form/  (GitHub Pages: calendar, form, UPI QR, WhatsApp button)
       → Cloudflare Worker  (API + Notion token)
-          → Notion database   (bookings, blocking, payment screenshots)
+          → Notion database   (bookings, blocking, ID proof)
 ```
 
 Everything below is one-time setup. Budget about half an hour.
@@ -351,8 +353,8 @@ What it shows:
 | Waiting for you | money sitting in `Payment review`, plus unpaid forms |
 | Insights | people who arrived in the last three months, month by month |
 | Availability | pick any date to see how many A-frame tents are free, the people staying and each booking on that night |
-| Reduce availability | take A-frame tents off sale for a date range, with an optional people count and a note |
-| Next 30 days | every booking with **Confirm** and **Cancel** buttons, editable nights, people, A-frame tents, advance and total, and a screenshot link |
+| Reduce availability | take A-frame tents off sale for a date range, with an optional people count, phone number and note (saved to the Notion `Phone` column and shown with a WhatsApp link on that night's availability) |
+| Next 30 days | every booking and blocked row with editable check-in/check-out dates, nights, people, A-frame tents, advance, price per guest and total; changing dates, nights or people reprices the stay and updates Notion. Also **Confirm**, **Cancel**, a WhatsApp link and a screenshot link |
 | Totals | bookings, guests, tents, advance, total, balance and fully-paid count for the rows shown |
 | Send today's update | the message for the property manager (see section 9) |
 
@@ -573,20 +575,27 @@ placeholder UPI ID, and nothing is saved, useful for review.
    nights, guests, tents, total, balance and the advance.
 3. Three paying guests → **two tents**. A solo guest → one whole tent.
 4. Submit with an empty name / bad phone / no stay type / no ID → inline errors.
-5. Submit properly → the payment panel opens with a QR and your UPI ID.
-6. Scan the QR with your own phone: it should open your UPI app with the advance amount
-   and the reference in the note.
-7. Upload a screenshot → confirmation screen says "We're checking your payment".
-8. In Notion: a row exists with `Booking status = Payment review`, the
-   uploaded ID in `ID proof`, the screenshot in `Payment`, and the reference in
-   `reference`.
-9. Set it to `Confirmed` → the dates stay blocked and the manage page shows the
+5. Submit properly → the last page shows the payment summary inline (reference
+   and advance) with a **Send screenshot on WhatsApp** button.
+6. Tap the WhatsApp button → WhatsApp opens with the booking reference, dates
+   and advance prefilled; share the UPI details there, attach a payment
+   screenshot and send it.
+7. In Notion: a row exists with `Booking status = Pending payment` and the
+   uploaded ID in `ID proof`. When the screenshot arrives on WhatsApp, check the
+   credit and set the row to `Confirmed`.
+8. Set it to `Confirmed` → the dates stay blocked and the manage page shows the
    two action buttons.
-10. Block a date in Notion (`Type = Blocked`, `Tents = 11`) → it disappears from
-    the calendar within 30 seconds.
-11. Reserve without uploading → the calendar does **not** change. Upload the
-    screenshot → the dates disappear from the calendar.
-12. Open the manage link → move to free dates, then cancel. Both update Notion.
+9. Block a date in Notion (`Type = Blocked`, `Tents = 11`) → it disappears from
+   the calendar within 30 seconds.
+10. Book without sending the screenshot → the calendar does **not** change.
+    Confirming the row in Notion → the dates disappear from the calendar.
+11. Open the manage link → move to free dates, then cancel. Both update Notion.
+12. In Reduce availability, add a phone number → the Notion `Phone` column and
+    that night's Availability list both show it with a WhatsApp link.
+13. In Next 30 days, edit a booking's check-in/check-out dates (or nights or
+    people) → Total and Balance recalculate in the table and in Notion. A
+    blocked row also appears there, and its dates, tents or cancel action update
+    Notion.
 
 Do one real payment from your own account and confirm the round trip
 before announcing it.
