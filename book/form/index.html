@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=15">
+<link rel="stylesheet" href="../../assets/book.css?v=20">
 </head>
 <body>
 
@@ -39,7 +39,7 @@
   <header class="page__head book__head">
     <p class="eyebrow">Book a stay</p>
     <h1 class="h1">Plan your time at EKA</h1>
-    <p class="page__intro">Tell us who's coming, choose your nights and add your details. We'll confirm the booking on WhatsApp.</p>
+    <p class="page__intro">Tell us who's coming, choose your nights and add your details. Book now, then pay the advance by UPI and send the screenshot on WhatsApp.</p>
   </header>
 
   <div class="book__reassurance" aria-label="Booking information">
@@ -252,7 +252,7 @@
           <div><dt>Balance</dt><dd id="sum-balance"></dd></div>
         </dl>
 
-        <div class="summary__pay">
+        <div class="summary__pay" id="summary-pay">
           <div class="summary__amount">
             <span class="summary__amount-label">Advance due now</span>
             <span class="summary__amount-value" id="advance-due">–</span>
@@ -260,21 +260,44 @@
           <p class="summary__fine">₹1,000 for one guest or ₹2,000 for two or more. It comes off the final bill.</p>
         </div>
 
-        <div class="wz-final">
+        <div class="wz-final" id="reserve-block">
           <button class="btn btn--pay" type="submit" id="pay-btn">
             <span id="pay-btn-label">Reserve these dates</span>
           </button>
 
           <p class="summary__secure">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-            Pay your advance by UPI after reserving. We check the screenshot by hand and confirm on WhatsApp.
+            No payment now. After you book, we show the advance and you send the screenshot on WhatsApp.
           </p>
+        </div>
+
+        <div class="paynow" id="paynow" hidden>
+          <p class="paynow__tag" id="paynow-tag">Booking received</p>
+          <h3 class="paynow__title" id="paynow-title">Pay the advance on WhatsApp</h3>
+          <p class="paynow__lead" id="paynow-lead">Your booking is saved. Message us on WhatsApp for the UPI details, pay the advance, and send us your payment screenshot. We check it and confirm your dates.</p>
+
+          <div class="paynow__refbar">
+            <span>Booking reference</span>
+            <strong id="pay-ref"></strong>
+          </div>
+
+          <div class="paynow__due" id="paynow-due">
+            <span class="paynow__label">Advance due now</span>
+            <span class="paynow__amount" id="pay-amount"></span>
+          </div>
+
+          <a class="btn btn--pay paynow__wa" id="pay-wa" href="#" target="_blank" rel="noopener">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.05 4.91A9.82 9.82 0 0 0 12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.91-7.01zm-7.01 15.24h-.01c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.26 8.26 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.82 2.42a8.18 8.18 0 0 1 2.41 5.83c.02 4.54-3.68 8.23-8.22 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.13-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.42h-.48c-.17 0-.43.06-.66.31-.22.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.07-.11-.22-.16-.47-.28z"/></svg>
+            <span id="pay-wa-label">Send screenshot on WhatsApp</span>
+          </a>
+          <p class="paynow__note" id="pay-note"></p>
+          <p class="paynow__preview" id="pay-preview" hidden>Preview only, nothing was saved to Notion.</p>
         </div>
 
         <p class="summary__help">Questions? <a data-wa-link href="#" target="_blank" rel="noopener">WhatsApp us</a>.</p>
       </div>
 
-      <div class="wz-nav">
+      <div class="wz-nav" id="finish-nav">
         <button class="linkbtn wz-back" type="button" data-back>Back</button>
       </div>
     </section>
@@ -303,7 +326,7 @@
       <div class="faq__col">
         <details>
           <summary>How does the advance work?</summary>
-          <p>The advance is ₹1,000 for one guest and ₹2,000 for two or more, whatever the group size beyond that. Children under 5 are free and don't count towards it. You reserve your nights, pay by UPI (scan the QR or use the ID), and upload the screenshot; we check it and confirm on WhatsApp. It comes off your final bill, which you settle at EKA Forest.</p>
+          <p>No need to pay while booking. The advance is ₹1,000 for one guest and ₹2,000 for two or more, whatever the group size beyond that. Children under 5 are free and don't count towards it. After you book, the last page shows the advance amount. Message us on WhatsApp for the UPI details, pay the advance, send us the screenshot on WhatsApp, and we check it and confirm your dates. It comes off your final bill, which you settle at EKA Forest.</p>
         </details>
         <details>
           <summary>What if I need to change my dates?</summary>
@@ -321,7 +344,7 @@
         </details>
         <details>
           <summary>When will my booking be confirmed?</summary>
-          <p>Your dates are blocked the moment your payment screenshot reaches us, not when you fill the form. We check the credit by hand and confirm on WhatsApp, usually within a few hours, and always with your A-frame tent, directions and the map pin.</p>
+          <p>Your dates are blocked the moment your payment screenshot reaches us on WhatsApp, not when you fill the form. We check the credit by hand and confirm on WhatsApp, usually within a few hours, and always with your A-frame tent, directions and the map pin.</p>
         </details>
         <details>
           <summary>Can I pay the full amount now?</summary>
@@ -364,97 +387,7 @@
   </ul>
 </footer>
 
-<!-- ============ SUCCESS VIEW ============ -->
-<div class="confirm" id="confirm" hidden>
-  <div class="confirm__card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-    <button class="confirm__close" type="button" id="confirm-close" aria-label="Close confirmation">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-    </button>
-    <p class="confirm__tag" id="confirm-tag">Confirmed</p>
-    <h2 class="h2" id="confirm-title">Your nights are held</h2>
-    <p class="confirm__lead" id="confirm-lead">Thank you. Your advance is paid and your dates are blocked at EKA Forest.</p>
-
-    <div class="confirm__ref">
-      <span>Booking reference</span>
-      <strong id="confirm-ref"></strong>
-    </div>
-
-    <dl class="confirm__list">
-      <div><dt>Dates</dt><dd id="confirm-dates"></dd></div>
-      <div><dt>Guests</dt><dd id="confirm-guests"></dd></div>
-      <div><dt>Advance</dt><dd id="confirm-paid"></dd></div>
-    </dl>
-
-    <p class="confirm__next" id="confirm-next">We'll message you on WhatsApp within a few hours with confirmation and the map pin. The balance is paid when you arrive.</p>
-
-    <p class="confirm__manage" id="confirm-manage-wrap">
-      Need to move your dates or cancel? Keep this private link , 
-      <a id="confirm-manage" href="#">open your booking</a>.
-    </p>
-
-    <div class="confirm__actions">
-      <a class="btn btn--small" id="confirm-wa" href="#" target="_blank" rel="noopener">Message us</a>
-      <button class="linkbtn" type="button" id="confirm-ics">Add to calendar</button>
-    </div>
-
-    <p class="confirm__preview" id="confirm-preview" hidden>Preview only, no payment was taken and nothing was saved to Notion.</p>
-  </div>
-</div>
-
-<!-- ============ PAYMENT PANEL ============ -->
-<div class="paypanel" id="paypanel" hidden>
-  <div class="paypanel__card" role="dialog" aria-modal="true" aria-labelledby="pay-title">
-    <button class="confirm__close" type="button" id="pay-close" aria-label="Close payment">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-    </button>
-
-    <p class="confirm__tag" id="pay-tag">Dates held</p>
-    <h2 class="h2" id="pay-title">Pay your advance by UPI</h2>
-    <p class="paypanel__lead">Pay with the UPI app or UPI ID below, then upload a screenshot. We'll check it by hand and confirm on WhatsApp.</p>
-
-    <div class="paypanel__grid">
-      <div class="paypanel__qrbox">
-        <div class="paypanel__qr" id="pay-qr" aria-label="UPI QR code for the advance"></div>
-        <p class="paypanel__qrnote">Scan with GPay, PhonePe, Paytm or any UPI app</p>
-      </div>
-
-      <div class="paypanel__meta">
-        <p class="paypanel__label">Amount</p>
-        <p class="paypanel__amount" id="pay-amount"></p>
-        <a class="btn paypanel__app" id="pay-app" href="#" hidden>Open UPI app</a>
-
-        <p class="paypanel__label">UPI ID</p>
-        <p class="paypanel__upi">
-          <code id="pay-upi-id"></code>
-          <button class="linkbtn" type="button" id="pay-copy">Copy</button>
-        </p>
-
-        <p class="paypanel__label">Your reference</p>
-        <p class="paypanel__ref" id="pay-ref"></p>
-
-      </div>
-    </div>
-
-    <p class="paypanel__hold" id="pay-hold"></p>
-
-    <form class="paypanel__upload" id="pay-form" novalidate>
-      <label class="paypanel__drop" for="pay-file">
-        <span class="paypanel__drop-title">Upload payment screenshot <span class="field__req">(required)</span></span>
-        <span class="paypanel__drop-note" id="pay-file-name">PNG, JPG or PDF · under 8 MB</span>
-        <input id="pay-file" name="file" type="file" accept="image/*,application/pdf">
-      </label>
-
-      <p class="field__err" id="pay-error" role="alert"></p>
-
-      <div class="paypanel__actions">
-        <button class="btn btn--small" type="submit" id="pay-upload">Send screenshot</button>
-        <button class="linkbtn" type="button" id="pay-later">I'll pay later</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- ============ PAYING OVERLAY ============ -->
+<!-- ============ SAVING OVERLAY ============ -->
 <div class="paying" id="paying" hidden>
   <div class="paying__box" role="status" aria-live="polite">
     <span class="paying__spinner" aria-hidden="true"></span>
@@ -465,8 +398,7 @@
 <script src="../../assets/main.js" defer></script>
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/vendor/qrcode.min.js" defer></script>
-<script src="../../assets/book.js?v=18" defer></script>
+<script src="../../assets/book.js?v=21" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

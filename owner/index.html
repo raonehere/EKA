@@ -11,7 +11,7 @@
 <link rel="preload" href="../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/styles.css">
-<link rel="stylesheet" href="../assets/owner.css?v=7">
+<link rel="stylesheet" href="../assets/owner.css?v=9">
 </head>
 <body>
 
@@ -157,13 +157,14 @@
     <section class="panel" id="block-panel">
       <div class="panel__head">
         <h2 class="h3">Reduce availability</h2>
-        <p class="panel__note">Took a booking somewhere else? Take A-frame tents off sale for those nights. Cancel the block below to give them back.</p>
+        <p class="panel__note">Took a booking somewhere else? Take A-frame tents off sale for those nights. Cancel the block in Next 30 days to give them back.</p>
       </div>
       <form class="blockform" id="block-form">
         <label class="field"><span class="field__label">From</span><input class="field__input" type="date" id="block-in" required></label>
         <label class="field"><span class="field__label">To (checkout)</span><input class="field__input" type="date" id="block-out" required></label>
         <label class="field"><span class="field__label">A-frame tents</span><input class="field__input" type="number" id="block-tents" min="1" value="1" required></label>
         <label class="field"><span class="field__label">People (optional)</span><input class="field__input" type="number" id="block-people" min="0" value="0" placeholder="How many people"></label>
+        <label class="field"><span class="field__label">Phone (optional)</span><input class="field__input" type="tel" inputmode="tel" id="block-phone" maxlength="20" placeholder="e.g. 98765 43210"></label>
         <label class="field blockform__note"><span class="field__label">Note</span><input class="field__input" type="text" id="block-note" maxlength="80" placeholder="e.g. booked on Airbnb"></label>
         <button class="btn btn--small btn--text" type="submit" id="block-submit">Take A-frame tents off sale</button>
       </form>
@@ -184,7 +185,7 @@
           <option value="Confirmed">Confirmed</option>
         </select>
       </label>
-      <p class="panel__note">Total amount is editable for every booking. Price / guest fills the total for an event, so leave it blank until the price is agreed. Balance is always total minus advance.</p>
+      <p class="panel__note">Edit check-in, check-out, nights, people or price / guest and the total and balance recalculate automatically. Price / guest fills the total for an event, so leave it blank until the price is agreed. Balance is always total minus advance. Blocked rows can be edited and cancelled here too.</p>
       <div class="bulkbar" id="bulkbar" hidden>
         <p><strong id="bulk-count">0</strong> selected</p>
         <button class="btn btn--small" type="button" id="bulk-paid">Mark fully paid</button>
@@ -236,6 +237,6 @@
 </footer>
 
 <script src="../assets/booking-config.js?v=7"></script>
-<script src="../assets/owner.js?v=12" defer></script>
+<script src="../assets/owner.js?v=13" defer></script>
 </body>
 </html>
