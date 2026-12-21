@@ -341,16 +341,43 @@
 .paynow__refbar span{font:400 10px/1.4 var(--f-head);letter-spacing:.16em;text-transform:uppercase;opacity:.65}
 .paynow__refbar strong{font:400 18px/1.4 var(--f-head);letter-spacing:.12em;color:var(--brown)}
 
-.paynow__due{
-  display:flex;align-items:baseline;justify-content:space-between;gap:12px;
-  padding:14px 0;border-top:1px solid rgba(101,67,48,.2);border-bottom:1px solid rgba(101,67,48,.2);
+.paynow__grid{
+  display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px;align-items:start;
+  padding:18px 0;border-top:1px solid rgba(101,67,48,.2);border-bottom:1px solid rgba(101,67,48,.2);
 }
-.paynow__due[hidden]{display:none}
+.paynow__grid[hidden]{display:none}
+.paynow__qrbox{text-align:center}
+.paynow__qr{
+  display:block;width:190px;height:190px;margin:0 auto;padding:8px;
+  background:#fff;border:1px solid rgba(101,67,48,.3);border-radius:14px;
+  object-fit:contain;
+}
+.paynow__qrname{
+  margin:10px 0 0;font:400 14px/1.4 var(--f-head);letter-spacing:.14em;
+  text-transform:uppercase;color:var(--brown);
+}
+.paynow__qrnote{margin:4px 0 0;font-size:11px;line-height:16px;opacity:.7}
+
+.paynow__meta{min-width:0}
 .paynow__label{
   margin:0;font:400 10px/1.4 var(--f-head);letter-spacing:.16em;
   text-transform:uppercase;opacity:.6;
 }
-.paynow__amount{margin:0;font:400 30px/1.1 var(--f-head);letter-spacing:.04em;color:var(--brown)}
+.paynow__amount{margin:2px 0 16px;font:400 30px/1.1 var(--f-head);letter-spacing:.04em;color:var(--brown)}
+.paynow__app{
+  display:block;width:100%;margin:0 0 10px;text-align:center;text-decoration:none;
+  font-family:var(--f-head);font-weight:300;font-size:17px;line-height:42px;
+  letter-spacing:.12em;text-transform:uppercase;padding:0 18px;
+}
+.paynow__app[hidden]{display:none}
+.paynow__appnote{margin:0;font-size:12px;line-height:18px;opacity:.7}
+.paynow__appnote[hidden]{display:none}
+
+.paynow__manage{
+  margin:16px 0 0;font-size:12.5px;line-height:20px;color:var(--brown);opacity:.85;
+}
+.paynow__manage[hidden]{display:none}
+.paynow__manage a{color:var(--brown);text-decoration:underline;text-underline-offset:2px}
 
 .paynow__wa{
   display:flex;align-items:center;justify-content:center;gap:9px;
@@ -426,6 +453,10 @@ body.is-locked{overflow:hidden}
 @media (max-width:640px){
   .paynow__refbar{flex-direction:column;align-items:flex-start;gap:4px}
   .paynow__refbar strong{font-size:16px}
+  .paynow__grid{grid-template-columns:1fr;gap:18px}
+  .paynow__meta{order:1}
+  .paynow__qrbox{order:2}
+  .paynow__qr{width:170px;height:170px}
   .paynow__wa{font-size:15px;letter-spacing:.05em;gap:8px;line-height:20px;padding:12px 12px}
   .paynow__wa svg{width:18px;height:18px}
 }

@@ -13,8 +13,8 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css">
-<link rel="stylesheet" href="../../assets/manage.css">
+<link rel="stylesheet" href="../../assets/book.css?v=24">
+<link rel="stylesheet" href="../../assets/manage.css?v=2">
 </head>
 <body>
 
@@ -81,17 +81,51 @@
 
     <!-- actions -->
     <section class="manage__actions" id="m-actions">
+      <button class="manage__action" type="button" id="m-open-upload" aria-expanded="false" aria-controls="m-upload">
+        <span class="manage__action-title" id="m-open-upload-title">Upload payment screenshot</span>
+        <span class="manage__action-note" id="m-open-upload-note">Send proof of your UPI advance so we can confirm your stay.</span>
+      </button>
       <button class="manage__action" type="button" id="m-open-move" aria-expanded="false" aria-controls="m-move">
         <span class="manage__action-title">Move to other dates</span>
         <span class="manage__action-note">Same booking, same advance. Subject to A-frame tents being free.</span>
       </button>
       <button class="manage__action manage__action--quiet" type="button" id="m-open-cancel" aria-expanded="false" aria-controls="m-cancel">
         <span class="manage__action-title">Cancel this booking</span>
-        <span class="manage__action-note">The advance is not refunded.</span>
+        <span class="manage__action-note">Any advance already paid is not refunded.</span>
       </button>
     </section>
 
     <p class="manage__closed" id="m-closed" hidden></p>
+
+    <!-- upload screenshot -->
+    <section class="manage__panel" id="m-upload" hidden aria-labelledby="m-upload-title">
+      <h2 class="h2" id="m-upload-title">Upload payment screenshot</h2>
+      <p class="manage__panel-note" id="m-upload-lead">Pay the advance by UPI, then upload a screenshot or PDF of the payment. We check it and confirm your stay on WhatsApp.</p>
+
+      <div class="manage__pay" id="m-upload-pay">
+        <div class="manage__payqr">
+          <img src="../../assets/phonepe-qr.jpg" alt="PhonePe QR code to pay the advance to VIPIN E K" width="160" height="160" loading="lazy">
+          <p class="manage__payname">VIPIN E K</p>
+        </div>
+        <div class="manage__paymeta">
+          <p class="paynow__label">Advance due</p>
+          <p class="manage__payamount" id="m-upload-amount"></p>
+          <a class="btn paynow__app" id="m-upload-pay-link" href="#" hidden>Pay advance now</a>
+          <p class="paynow__appnote" id="m-upload-paynote">Opens your UPI app with the amount filled in. Or scan the QR.</p>
+        </div>
+      </div>
+
+      <div class="manage__upload">
+        <label class="field__label" for="m-shot">Payment screenshot</label>
+        <input type="file" id="m-shot" accept="image/*,application/pdf">
+        <p class="field__err" id="m-shot-error"></p>
+        <div class="manage__confirm-actions">
+          <button class="btn btn--small btn--text" type="button" id="m-shot-submit">Upload screenshot</button>
+          <button class="linkbtn" type="button" id="m-upload-none">Never mind</button>
+        </div>
+      </div>
+      <p class="manage__panel-note">Or <a data-wa-link href="#" target="_blank" rel="noopener">send the screenshot on WhatsApp</a>.</p>
+    </section>
 
     <!-- move -->
     <section class="manage__panel" id="m-move" hidden aria-labelledby="m-move-title">
@@ -139,7 +173,7 @@
     <!-- cancel -->
     <section class="manage__panel manage__panel--danger" id="m-cancel" hidden aria-labelledby="m-cancel-title">
       <h2 class="h2" id="m-cancel-title">Cancel this booking?</h2>
-      <p>Your dates will be released for other guests and your <strong>advance is not refunded</strong>. If you only need different dates, moving the booking keeps your advance.</p>
+      <p>Your dates will be released for other guests and any <strong>advance already paid is not refunded</strong>. If you only need different dates, moving the booking keeps your advance.</p>
       <div class="manage__confirm-actions">
         <button class="btn btn--small btn--text" type="button" id="m-cancel-confirm">Yes, cancel my booking</button>
         <button class="linkbtn" type="button" id="m-cancel-none">Keep my booking</button>
@@ -194,8 +228,8 @@
   </ul>
 </footer>
 
-<script src="../../assets/booking-config.js?v=7"></script>
-<script src="../../assets/manage.js?v=4" defer></script>
+<script src="../../assets/booking-config.js?v=9"></script>
+<script src="../../assets/manage.js?v=5" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

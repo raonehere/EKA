@@ -5,10 +5,11 @@ talks to a small Cloudflare Worker, and the Worker is the only thing that knows
 your Notion token.
 
 There is **no payment gateway**. The guest pays a fixed advance (₹1,000 for one
-guest, ₹2,000 for two or more) by UPI. The last step shows the payment summary
-and a WhatsApp button; the guest asks for the UPI details on WhatsApp and sends
-the screenshot there so you can check the credit and confirm the row in Notion.
-The on-page UPI QR/ID block is saved in `docs/upi-payment-block.md`.
+guest, ₹2,000 for two or more) by UPI. The last step shows the advance amount,
+the PhonePe UPI QR (`assets/phonepe-qr.jpg`), a **Pay advance now** button that
+opens their UPI app with the amount filled in, and a WhatsApp button; the guest
+pays and sends the screenshot on WhatsApp so you can check the credit and
+confirm the row in Notion. See `docs/upi-payment-block.md` for the QR setup.
 
 ```
 Guest
@@ -172,16 +173,15 @@ You now have two values: `NOTION_TOKEN` and `NOTION_DB`.
 
 ## 3. UPI
 
-You need the UPI ID you actually receive money on, the same one you use in
-GPay / PhonePe / Paytm. For example `ekaforest@okhdfcbank` or
-`9876543210@ybl`.
+You need the UPI ID your PhonePe merchant QR pays into. The current QR is
+`assets/phonepe-qr.jpg`. The ID is kept only in the Cloudflare Worker settings
+(`UPI_ID` / `UPI_NAME`), not in the repo, and is **not shown** to guests.
 
-That is the only setting. The page builds a UPI link for exactly the advance (₹1,000 or ₹2,000), renders
-a QR from it, and shows the ID underneath for anyone who prefers to type it.
-Nothing is charged automatically; you verify each payment by hand.
-
-Do **not** use a personal number you don't want public: the UPI ID is shown to
-every guest who reaches the payment step.
+The last page shows that QR image, the advance amount (₹1,000 or ₹2,000), and a
+**Pay advance now** button that opens the guest's UPI app with the payee and
+amount pre-filled. Nothing is charged automatically; you verify each payment by
+hand. If the payment account changes, replace the QR image and update `UPI_ID` /
+`UPI_NAME` in the Worker settings together.
 
 ---
 
@@ -200,8 +200,8 @@ every guest who reaches the payment step.
    |---|---|---|
    | `NOTION_TOKEN` | Secret | your `ntn_…` key |
    | `NOTION_DB` | Secret | the 32-character database id |
-   | `UPI_ID` | Text | `eka.82200883@hdfcbank` |
-   | `UPI_NAME` | Text | `EKA` |
+   | `UPI_ID` | Secret | your PhonePe UPI ID, not committed to the repo |
+   | `UPI_NAME` | Secret | `VIPIN E K` |
    | `SITE_URL` | Text | `https://ekaforest.com` |
    | `MANAGE_SECRET` | Secret | any long random string |
    | `OWNER_TOKEN` | Secret | your dashboard password, e.g. 40 random characters |
@@ -239,8 +239,10 @@ wrangler secret put MANAGE_SECRET
 wrangler deploy
 ```
 
-`worker/wrangler.toml` holds the non-secret settings, put your `UPI_ID` there
-too.
+`worker/wrangler.toml` holds the non-secret settings. Set `UPI_ID` and
+`UPI_NAME` in the Cloudflare dashboard under Worker → Settings → Variables and
+Secrets (or with `wrangler secret put UPI_ID` and `wrangler secret put UPI_NAME`),
+because the UPI ID is not committed to the repo.
 
 ---
 
@@ -319,14 +321,18 @@ characters, so it cannot be guessed from the reference.
 
 Rules built in:
 
+- The private link lets the guest upload a payment screenshot, move dates or
+  cancel for any booking that is not cancelled, including while payment is
+  still pending or under review.
 - Moves are free and unlimited until `CHANGE_CUTOFF_HOURS` (default 48) before
   check-in. After that the page asks the guest to message you.
-- Only `Confirmed` bookings can be moved or cancelled from the link. A booking
-  still waiting for payment tells the guest to finish paying.
-- Cancelling is always allowed once confirmed. The advance is not refunded; the
-  copy says so before the guest taps the button.
+- Cancelling is always allowed until the booking is cancelled. Any advance
+  already paid is not refunded; the copy says so before the guest taps the
+  button.
 - The booking's own nights are excluded when the new dates are checked, so
   shifting a stay by a night never fails with a false "full".
+- The private link is shown on the booking confirmation page as **Manage your
+  booking**.
 
 ---
 
@@ -558,13 +564,13 @@ demo: false,
 ```
 
 Also fix the real WhatsApp number in the same file (`whatsapp`, digits only,
-with country code). The `upi` block there is only used in preview mode, once
-live, the Worker sends the UPI ID.
+with country code). The UPI ID is not in this file; it comes from the Worker's
+`UPI_ID` / `UPI_NAME` settings.
 
 Then commit and push. GitHub Pages redeploys in a minute.
 
-While `demo: true`, the calendar shows sample availability, the QR encodes a
-placeholder UPI ID, and nothing is saved, useful for review.
+While `demo: true`, the calendar shows sample availability, the QR image still
+shows the same account, and nothing is saved, useful for review.
 
 ---
 
@@ -575,24 +581,29 @@ placeholder UPI ID, and nothing is saved, useful for review.
    nights, guests, tents, total, balance and the advance.
 3. Three paying guests → **two tents**. A solo guest → one whole tent.
 4. Submit with an empty name / bad phone / no stay type / no ID → inline errors.
-5. Submit properly → the last page shows the payment summary inline (reference
-   and advance) with a **Send screenshot on WhatsApp** button.
-6. Tap the WhatsApp button → WhatsApp opens with the booking reference, dates
-   and advance prefilled; share the UPI details there, attach a payment
-   screenshot and send it.
+5. Submit properly → the last page shows the payment summary inline (reference,
+   advance, PhonePe QR, **Pay advance now** button) with a **Send screenshot on
+   WhatsApp** button.
+6. Tap **Pay advance now** (or scan the QR), pay the advance, then tap the
+   WhatsApp button → WhatsApp opens with the booking reference, dates and
+   advance prefilled; attach the payment screenshot and send it.
 7. In Notion: a row exists with `Booking status = Pending payment` and the
    uploaded ID in `ID proof`. When the screenshot arrives on WhatsApp, check the
    credit and set the row to `Confirmed`.
-8. Set it to `Confirmed` → the dates stay blocked and the manage page shows the
+8. Open the **Manage your booking** link from the confirmation page while the
+   booking is still `Pending payment` → upload a screenshot, move dates or
+   cancel from the same private link. Uploading moves the row to `Payment
+   review`; the owner dashboard and Notion show it.
+9. Set it to `Confirmed` → the dates stay blocked and the manage page shows the
    two action buttons.
-9. Block a date in Notion (`Type = Blocked`, `Tents = 11`) → it disappears from
-   the calendar within 30 seconds.
-10. Book without sending the screenshot → the calendar does **not** change.
+10. Block a date in Notion (`Type = Blocked`, `Tents = 11`) → it disappears from
+    the calendar within 30 seconds.
+11. Book without sending the screenshot → the calendar does **not** change.
     Confirming the row in Notion → the dates disappear from the calendar.
-11. Open the manage link → move to free dates, then cancel. Both update Notion.
-12. In Reduce availability, add a phone number → the Notion `Phone` column and
+12. Open the manage link → move to free dates, then cancel. Both update Notion.
+13. In Reduce availability, add a phone number → the Notion `Phone` column and
     that night's Availability list both show it with a WhatsApp link.
-13. In Next 30 days, edit a booking's check-in/check-out dates (or nights or
+14. In Next 30 days, edit a booking's check-in/check-out dates (or nights or
     people) → Total and Balance recalculate in the table and in Notion. A
     blocked row also appears there, and its dates, tents or cancel action update
     Notion.

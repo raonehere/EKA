@@ -105,8 +105,12 @@
     paynowTag: $('#paynow-tag'),
     paynowTitle: $('#paynow-title'),
     paynowLead: $('#paynow-lead'),
-    paynowDue: $('#paynow-due'),
+    paynowGrid: $('#paynow-grid'),
     payAmount: $('#pay-amount'),
+    payApp: $('#pay-app'),
+    payAppNote: $('#pay-app-note'),
+    payManageWrap: $('#pay-manage-wrap'),
+    payManage: $('#pay-manage'),
     payRef: $('#pay-ref'),
     payNote: $('#pay-note'),
     payPreview: $('#pay-preview'),
@@ -644,10 +648,16 @@
     return {
       reference: ref,
       token: 'demo',
-      manageUrl: '',
+      manageUrl: '../manage/?r=' + encodeURIComponent(ref) + '&k=demo',
       large: isLarge(),
-      amount: advanceDue()
+      amount: advanceDue(),
+      upi: { link: '' }
     };
+  }
+
+  function paymentLink() {
+    var o = state.order && state.order.upi;
+    return (o && o.link) || '';
   }
 
   function waHref(message) {
@@ -676,18 +686,24 @@
       el.paynowTag.textContent = 'Request received';
       el.paynowTitle.textContent = 'We have your request';
       el.paynowLead.textContent = 'Thanks. Groups this size need a quick check first. We will look at availability for your dates and send you the price on WhatsApp. Nothing is charged yet.';
-      if (el.paynowDue) el.paynowDue.hidden = true;
+      if (el.paynowGrid) el.paynowGrid.hidden = true;
       el.payNote.hidden = true;
       el.payWaLabel.textContent = 'Message us on WhatsApp';
       el.payWa.href = waHref('Hi EKA Forest, my request reference is ' + order.reference + '.');
     } else {
       el.paynowTag.textContent = opts.preview ? 'Preview' : 'Booking received';
-      el.paynowTitle.textContent = 'Pay the advance on WhatsApp';
+      el.paynowTitle.textContent = 'Pay the advance by UPI';
       el.paynowLead.textContent = state.visitType === 'event'
-        ? "Your booking is saved. Message us on WhatsApp for the UPI details, pay the advance and send your payment screenshot. We'll confirm your dates, the total for your group and the balance on WhatsApp."
-        : 'Your booking is saved. Message us on WhatsApp for the UPI details, pay the advance and send us your payment screenshot. We check it and confirm your dates.';
-      if (el.paynowDue) el.paynowDue.hidden = false;
+        ? "Your booking is saved. Pay the advance by UPI, then send us your payment screenshot on WhatsApp. We'll confirm your dates, the total for your group and the balance on WhatsApp."
+        : 'Your booking is saved. Pay the advance by UPI, then send us your payment screenshot on WhatsApp. We check it and confirm your dates.';
+      if (el.paynowGrid) el.paynowGrid.hidden = false;
       el.payAmount.textContent = rupees(advanceDue());
+      var link = paymentLink();
+      if (el.payApp) {
+        el.payApp.href = link || '#';
+        el.payApp.hidden = DEMO || !link;
+      }
+      if (el.payAppNote) el.payAppNote.hidden = DEMO || !link;
       el.payNote.hidden = false;
       el.payNote.textContent = NOT_HELD;
 
@@ -697,6 +713,12 @@
         guestLine() + '). Advance ' + rupees(advanceDue()) + ". I'm sending my payment screenshot here.";
       el.payWaLabel.textContent = 'Send screenshot on WhatsApp';
       el.payWa.href = waHref(msg);
+    }
+
+    if (el.payManageWrap) {
+      var manage = order.manageUrl || '';
+      el.payManageWrap.hidden = !manage;
+      if (manage && el.payManage) el.payManage.href = manage;
     }
 
     if (!WA) el.payWa.hidden = true;

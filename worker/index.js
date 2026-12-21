@@ -574,7 +574,7 @@ async function createBooking(request, env) {
     balance,
     currency: 'INR',
     upi: {
-      ...upi(env, advanceDue),
+      amount: advanceDue,
       link: env.UPI_ID ? upiLink(env, reference, advanceDue) : ''
     }
   });
@@ -774,9 +774,11 @@ async function uploadScreenshot(request, env) {
   if (booking.status === 'Cancelled') {
     return json({ error: 'This booking was cancelled, so there is nothing to pay.' }, 409, cors);
   }
-  const C0 = await columns(env);
-  if (!((page.properties || {})[C0.idProof]?.files || []).length) {
-    return json({ error: 'Please upload your ID proof first.' }, 409, cors);
+  if (booking.status === 'Confirmed') {
+    return json({ error: 'This booking is already confirmed, so no screenshot is needed.' }, 409, cors);
+  }
+  if (!(booking.advance > 0)) {
+    return json({ error: 'Your group request is being checked. Please send the screenshot on WhatsApp.' }, 409, cors);
   }
 
   const ext = isPdf ? 'pdf' : (type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
@@ -969,14 +971,18 @@ async function getBooking(url, env) {
       tents: booking.tents,
       status: booking.status,
       advance: booking.advance,
+      screenshot: booking.screenshot,
       notes: booking.notes
     },
     units: units(env),
     capacity: capacity(env),
     cutoffHours: cutoffHours(env),
     changeClosesAt: new Date(closesAt).toISOString(),
-    canChange: booking.status === 'Confirmed' && Date.now() < closesAt,
-    canCancel: booking.status === 'Confirmed',
+    canChange: booking.status !== 'Cancelled' && Date.now() < closesAt,
+    canCancel: booking.status !== 'Cancelled',
+    paymentLink: booking.status !== 'Cancelled' && booking.advance > 0 && env.UPI_ID
+      ? upiLink(env, booking.reference, booking.advance)
+      : '',
     from, to, nights
   });
 }
@@ -993,7 +999,6 @@ async function rescheduleBooking(request, env) {
   const { page, booking } = found;
 
   if (booking.status === 'Cancelled') return json({ error: 'This booking has already been cancelled.' }, 409, cors);
-  if (booking.status !== 'Confirmed') return json({ error: 'This booking is not confirmed yet.' }, 409, cors);
   if (Date.now() >= changeClosesAt(booking.checkIn, env)) {
     return json({ error: `Dates can only be changed up to ${cutoffHours(env)} hours before check-in. Please message us on WhatsApp.` }, 409, cors);
   }
@@ -1022,13 +1027,27 @@ async function rescheduleBooking(request, env) {
 
   try {
     const C = await columns(env);
-    await patchPage(env, page.id, {
+    const props = {
       [C.checkIn]: { date: { start: checkIn } },
       [C.checkOut]: { date: { start: checkOut } },
       [C.notes]: { rich_text: [{ text: { content: note } }] },
       [C.moves]: { number: (booking.moves || 0) + 1 },
       [C.lastChange]: { date: { start: todayIST() } }
-    });
+    };
+    // Keep Total and Balance in step when the new dates change the number of
+    // nights. Events and large-group requests have no per-night price yet.
+    if (booking.pricePerGuest > 0 && booking.advance > 0) {
+      const fiveToTen = Math.max(0, booking.childrenUnder10 - (booking.under5 || 0));
+      const lunchRate = Number(env.LUNCH_PRICE) || 250;
+      const stayTotal = Math.round(
+        (booking.guests * booking.pricePerGuest + fiveToTen * booking.pricePerGuest / 2) * nights
+      );
+      const lunchTotal = (booking.lunches || 0) * lunchRate * (booking.guests + fiveToTen);
+      const newTotal = stayTotal + lunchTotal;
+      props[C.total] = { number: newTotal };
+      props[C.balance] = { number: Math.max(0, newTotal - booking.advance) };
+    }
+    await patchPage(env, page.id, props);
   } catch (err) {
     console.error('reschedule failed', err);
     return json({ error: 'We could not move this booking. Please message us on WhatsApp.' }, 502, cors);
@@ -1057,9 +1076,11 @@ async function cancelBooking(request, env) {
   if (booking.status === 'Cancelled') {
     return json({ ok: true, reference: booking.reference, status: 'Cancelled', already: true }, 200, cors);
   }
-  if (booking.status !== 'Confirmed') return json({ error: 'This booking is not confirmed yet.' }, 409, cors);
 
-  const note = [booking.notes, `Cancelled by guest on ${todayIST()}. Advance of ₹${booking.advance} is not refunded.`]
+  const note = [booking.notes,
+    booking.status === 'Pending payment'
+      ? `Cancelled by guest on ${todayIST()}.`
+      : `Cancelled by guest on ${todayIST()}. Advance of ₹${booking.advance} is not refunded.`]
     .filter(Boolean).join(' · ').slice(0, 1800);
 
   try {

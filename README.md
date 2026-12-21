@@ -21,21 +21,22 @@ The public `/book/` page currently shows a coming-soon screen. The availability 
 details → **advance (₹1,000 one guest, ₹2,000 two or more)** → confirmation.
 The form is split into four steps: guests and dates, your details, ID proof,
 then review. No payment is taken while booking; the last page shows the payment
-summary (advance due) and a button to send the payment screenshot on WhatsApp.
-The UPI QR/ID block is hidden for now; to restore it see
-`docs/upi-payment-block.md`.
+summary (advance due), the PhonePe UPI QR, a **Pay advance now** button that
+opens the guest's UPI app with the amount filled in, and a button to send the
+payment screenshot on WhatsApp. See `docs/upi-payment-block.md` for details.
 
 - Availability and bookings live in a **Notion** database.
-- No payment gateway: the guest pays the advance by UPI (details shared on
-  WhatsApp) and sends the screenshot to the EKA WhatsApp number. You check the
-  credit, confirm the guest on WhatsApp and set `Booking status = Confirmed` by
-  hand. (The Worker still has a `/bookings/screenshot` upload endpoint, but the
-  page no longer calls it.)
+- No payment gateway: the guest pays the advance by UPI (tap the payment button
+  or scan the QR) and sends the screenshot to the EKA WhatsApp number. You check
+  the credit, confirm the guest on WhatsApp and set `Booking status = Confirmed`
+  by hand. (The Worker still has a `/bookings/screenshot` upload endpoint, but
+  the page no longer calls it.)
 - Because GitHub Pages is static, both are reached through a small
   **Cloudflare Worker** in `worker/`. Secrets stay there, never in this repo.
 - Notion column names live in one `FIELDS` map at the top of `worker/index.js`.
   Rename a column in Notion and you change it in exactly one place.
-- `/book/manage/` is the guest's private link: move dates or cancel, no login.
+- `/book/manage/` is the guest's private link: upload a payment screenshot,
+  change dates or cancel, no login.
 - `/owner/` is the owner dashboard (key-protected, `noindex`): occupancy,
   money, arrivals, one-tap confirm/cancel, and the daily update for the manager.
 
@@ -72,7 +73,7 @@ index.html                home
 book/                     availability calendar + booking flow
 assets/book.css, book.js  booking UI
 assets/booking-config.js  tents, capacity, advance, API URL, WhatsApp number
-book/manage/              private move / cancel page
+book/manage/              private upload screenshot / move / cancel page
 owner/                    owner dashboard (key-protected, noindex)
 worker/                   Cloudflare Worker (Notion + UPI screenshots)
 assets/vendor/            qrcode-generator (MIT), renders the UPI QR

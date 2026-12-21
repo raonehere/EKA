@@ -4,9 +4,9 @@
 NOTION_TOKEN=ntn_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 NOTION_DB=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
-# Your UPI ID (the one that receives the advance).
-UPI_ID=eka.82200883@hdfcbank
-UPI_NAME=EKA
+# Your UPI ID (the one that receives the advance). Keep the real value private.
+UPI_ID=your-upi-id@bank
+UPI_NAME=EKA Forest
 
 # Required for /owner/. Your dashboard password.
 OWNER_TOKEN=change-me-to-something-long-and-random

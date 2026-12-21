@@ -14,9 +14,11 @@ ADVANCE_GROUP = "2000"
 SITE_URL = "https://ekaforest.com"
 CHANGE_CUTOFF_HOURS = "48"
 
-# The UPI ID that receives the advance. Bookings are refused while empty.
-UPI_ID = "eka.82200883@hdfcbank"
-UPI_NAME = "EKA"
+# The UPI ID that receives the advance is not committed to this repo.
+# Set UPI_ID and UPI_NAME in Cloudflare dashboard → Worker → Settings →
+# Variables and Secrets. Bookings are refused while UPI_ID is empty.
+# UPI_ID = "your-upi-id@bank"
+# UPI_NAME = "EKA Forest"
 
 # Staff ledger (owner only), stored in Notion under the EKA Staff page.
 # Share that page with the integration, then deploy. The Worker finds the

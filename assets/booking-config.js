@@ -65,15 +65,6 @@ window.EKA_BOOKING = {
   siteUrl: 'https://ekaforest.com',
   managePath: 'manage/',
 
-  /* Where the advance is paid. Replace the id with your own UPI ID
-     (the one you use in GPay / PhonePe / Paytm, e.g. 'ekaforest@okhdfcbank').
-     Once the Worker is deployed it returns UPI_ID from its settings instead,
-     so this is only used in preview mode. */
-  upi: {
-    id: 'eka.82200883@hdfcbank',
-    name: 'EKA'
-  },
-
   whatsapp: '917012293538',            // country code, no + or spaces
   whatsappMessage: 'Hi EKA Forest, I have a question about booking a stay.',
 

@@ -65,9 +65,23 @@
     policy: $('#m-policy'),
     flash: $('#m-flash'),
     actions: $('#m-actions'),
+    uploadBtn: $('#m-open-upload'),
+    uploadBtnTitle: $('#m-open-upload-title'),
+    uploadBtnNote: $('#m-open-upload-note'),
     moveBtn: $('#m-open-move'),
     cancelBtn: $('#m-open-cancel'),
     closed: $('#m-closed'),
+    upload: $('#m-upload'),
+    uploadTitle: $('#m-upload-title'),
+    uploadLead: $('#m-upload-lead'),
+    uploadPay: $('#m-upload-pay'),
+    uploadAmount: $('#m-upload-amount'),
+    uploadPayLink: $('#m-upload-pay-link'),
+    uploadPayNote: $('#m-upload-paynote'),
+    shot: $('#m-shot'),
+    shotError: $('#m-shot-error'),
+    shotSubmit: $('#m-shot-submit'),
+    uploadNone: $('#m-upload-none'),
     move: $('#m-move'),
     cancel: $('#m-cancel'),
     calMonth: $('#m-month'),
@@ -105,7 +119,8 @@
     canCancel: false,
     cutoffHours: cfg.changeCutoffHours || 48,
     closesAt: null,
-    units: TOTAL
+    units: TOTAL,
+    paymentLink: ''
   };
 
   /* ---------------- whatsapp links --------------------------------------- */
@@ -223,6 +238,7 @@
         state.loaded = true;
         state.canChange = !!out.body.canChange;
         state.canCancel = !!out.body.canCancel;
+        state.paymentLink = out.body.paymentLink || '';
         state.cutoffHours = out.body.cutoffHours != null ? out.body.cutoffHours : state.cutoffHours;
         state.closesAt = out.body.changeClosesAt || null;
         ready();
@@ -278,24 +294,53 @@
     if (state.canChange) {
       bits.push('You can move these dates as often as you like until ' + closesText +
         ' (' + state.cutoffHours + ' hours before check-in). The advance carries over, subject to A-frame tents being free.');
-    } else if (b.status === 'Confirmed') {
+    } else if (b.status !== 'Cancelled') {
       bits.push('Changes closed on ' + closesText + '. Message us on WhatsApp if something has come up.');
     }
-    bits.push('Cancelling releases the nights and the advance is not refunded.');
+    bits.push('Cancelling releases the nights; if you have paid the advance, it is not refunded.');
     el.policy.innerHTML = bits.join(' ');
 
-    var open = b.status === 'Confirmed';
+    var hasAdvance = (b.advance || 0) > 0;
+    var canUpload = hasAdvance && (b.status === 'Pending payment' || b.status === 'Payment review');
+    var open = b.status !== 'Cancelled';
     el.actions.hidden = !open;
-    el.closed.hidden = open || b.status !== 'Confirmed';
-    if (!open && b.status !== 'Confirmed') {
-      if (b.status === 'Payment review') {
-        el.closed.textContent = 'We are checking your payment screenshot. You will get a WhatsApp confirmation once it clears, usually within a few hours.';
-      } else if (b.status === 'Pending payment') {
-        el.closed.textContent = 'No payment has reached us yet. Pay the advance by UPI and upload the screenshot from your booking page, or message us on WhatsApp.';
-      } else {
-        el.closed.textContent = 'This booking is ' + b.status.toLowerCase() + '. Message us on WhatsApp if you need anything.';
-      }
+    el.uploadBtn.hidden = !canUpload;
+    if (!canUpload && el.upload && !el.upload.hidden) {
+      el.upload.hidden = true;
+      el.uploadBtn.setAttribute('aria-expanded', 'false');
     }
+    if (el.uploadBtnTitle) el.uploadBtnTitle.textContent =
+      b.status === 'Payment review' ? 'Upload a new screenshot' : 'Upload payment screenshot';
+    if (el.uploadBtnNote) el.uploadBtnNote.textContent = b.status === 'Payment review'
+      ? 'Replace the screenshot if the one you sent was unclear.'
+      : 'Paid by UPI? Upload the screenshot so we can confirm your stay.';
+
+    var note = '';
+    if (b.status === 'Payment review') {
+      note = 'We are checking your payment screenshot. You will get a WhatsApp confirmation once it clears, usually within a few hours. You can upload a clearer screenshot or change dates below.';
+    } else if (b.status === 'Pending payment' && !hasAdvance) {
+      note = 'Your group request is being checked. We will confirm availability and the price on WhatsApp. You can change dates or cancel below.';
+    } else if (b.status === 'Pending payment') {
+      note = 'No payment has reached us yet. Pay the advance by UPI and upload your screenshot here so we can confirm your stay. You can also change dates or cancel below.';
+    } else if (b.status === 'Cancelled') {
+      note = 'This booking has been cancelled. Message us on WhatsApp if you need anything.';
+    }
+    el.closed.hidden = !note;
+    if (note) el.closed.textContent = note;
+
+    if (el.uploadAmount) el.uploadAmount.textContent = rupees(b.advance || 0);
+    if (el.uploadPay) el.uploadPay.hidden = b.status !== 'Pending payment' || !hasAdvance;
+    if (el.uploadTitle) el.uploadTitle.textContent =
+      b.status === 'Payment review' ? 'Upload a new screenshot' : 'Upload payment screenshot';
+    if (el.uploadLead) el.uploadLead.textContent = b.status === 'Payment review'
+      ? 'Upload a clearer screenshot or PDF of the payment so we can check it again.'
+      : 'Pay the advance by UPI, then upload a screenshot or PDF of the payment. We check it and confirm your stay on WhatsApp.';
+    if (el.uploadPayLink) {
+      var link = state.paymentLink || '';
+      el.uploadPayLink.href = link || '#';
+      el.uploadPayLink.hidden = DEMO || !link;
+    }
+    if (el.uploadPayNote) el.uploadPayNote.hidden = DEMO || !(state.paymentLink || '');
 
     el.moveBtn.disabled = !state.canChange;
     el.cancelBtn.disabled = !state.canCancel;
@@ -481,19 +526,28 @@
     state.busy = on;
     el.moveConfirm.disabled = on || !state.end;
     el.cancelConfirm.disabled = on;
+    if (el.shotSubmit) el.shotSubmit.disabled = on;
     if (label) el.moveConfirm.textContent = label;
   }
 
   function openPanel(which) {
     var moveOpen = which === 'move' && el.move.hidden;
     var cancelOpen = which === 'cancel' && el.cancel.hidden;
+    var uploadOpen = which === 'upload' && el.upload.hidden;
 
     el.move.hidden = !moveOpen;
     el.cancel.hidden = !cancelOpen;
+    el.upload.hidden = !uploadOpen;
     el.moveBtn.setAttribute('aria-expanded', moveOpen ? 'true' : 'false');
     el.cancelBtn.setAttribute('aria-expanded', cancelOpen ? 'true' : 'false');
+    el.uploadBtn.setAttribute('aria-expanded', uploadOpen ? 'true' : 'false');
     el.flash.hidden = true;
 
+    if (uploadOpen) {
+      el.shotError.textContent = '';
+      el.upload.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try { el.shot.focus({ preventScroll: true }); } catch (e) {}
+    }
     if (moveOpen) {
       if (state.loaded) render();
       el.move.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -619,6 +673,72 @@
     });
   }
 
+  function uploadShot() {
+    if (state.busy) return;
+    el.shotError.textContent = '';
+    var file = el.shot.files && el.shot.files[0];
+    if (!file) { el.shotError.textContent = 'Please choose your payment screenshot.'; return; }
+    if (file.size > 8 * 1024 * 1024) {
+      el.shotError.textContent = 'That file is too large. Please pick one under 8 MB.';
+      return;
+    }
+    var type = String(file.type || '').toLowerCase();
+    if (type.indexOf('image/') !== 0 && type !== 'application/pdf') {
+      el.shotError.textContent = 'Please upload a photo, a screenshot or a PDF of the payment.';
+      return;
+    }
+
+    if (DEMO) {
+      busy(true);
+      el.shotSubmit.textContent = 'Uploading…';
+      setTimeout(function () {
+        busy(false);
+        el.shotSubmit.textContent = 'Upload screenshot';
+        state.booking.status = 'Payment review';
+        saveDemo(state.booking);
+        el.upload.hidden = true;
+        el.uploadBtn.setAttribute('aria-expanded', 'false');
+        el.shot.value = '';
+        paintCard();
+        flash('Screenshot received. We are checking your payment and will confirm your stay on WhatsApp.');
+      }, 700);
+      return;
+    }
+
+    busy(true);
+    el.shotSubmit.textContent = 'Uploading…';
+    var fd = new FormData();
+    fd.append('reference', state.booking.reference);
+    fd.append('token', KEY);
+    fd.append('file', file, file.name || 'screenshot');
+    fetch(API + '/bookings/screenshot', { method: 'POST', body: fd })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          return { ok: res.ok, body: body };
+        });
+      })
+      .then(function (out) {
+        busy(false);
+        el.shotSubmit.textContent = 'Upload screenshot';
+        if (!out.ok) {
+          el.shotError.textContent = out.body.error ||
+            'We could not upload that screenshot. Please try again or send it on WhatsApp.';
+          return;
+        }
+        state.booking.status = out.body.status || 'Payment review';
+        el.upload.hidden = true;
+        el.uploadBtn.setAttribute('aria-expanded', 'false');
+        el.shot.value = '';
+        paintCard();
+        flash('Screenshot received. We are checking your payment and will confirm your stay on WhatsApp.');
+      })
+      .catch(function () {
+        busy(false);
+        el.shotSubmit.textContent = 'Upload screenshot';
+        el.shotError.textContent = 'We could not reach the booking service. Please try again or send it on WhatsApp.';
+      });
+  }
+
   function showDone() {
     el.body.hidden = true;
     el.doneRef.textContent = state.booking.reference;
@@ -629,8 +749,15 @@
   }
 
   /* ---------------- events ----------------------------------------------- */
+  el.uploadBtn.addEventListener('click', function () { openPanel('upload'); });
   el.moveBtn.addEventListener('click', function () { openPanel('move'); });
   el.cancelBtn.addEventListener('click', function () { openPanel('cancel'); });
+  el.uploadNone.addEventListener('click', function () {
+    el.upload.hidden = true;
+    el.uploadBtn.setAttribute('aria-expanded', 'false');
+    el.uploadBtn.focus({ preventScroll: true });
+  });
+  el.shotSubmit.addEventListener('click', uploadShot);
   el.moveNone.addEventListener('click', function () {
     el.move.hidden = true;
     el.moveBtn.setAttribute('aria-expanded', 'false');
