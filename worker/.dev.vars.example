@@ -17,11 +17,8 @@ OWNER_TOKEN=change-me-to-something-long-and-random
 # choose the team group, so no number is needed here.
 WA_NOTIFY=
 
-# Optional. Any long random string; signs the guest's private move/cancel link.
-MANAGE_SECRET=change-me-to-something-long-and-random
-
-# Optional. Used to build the manage link that is shown after payment.
-SITE_URL=https://ekaforest.com
+# Optional. Any long random string; signs the private upload token.
+UPLOAD_SECRET=change-me-to-something-long-and-random
 
 UNITS=11
 TENT_CAPACITY=2
@@ -29,4 +26,3 @@ PRICE_PER_NIGHT=1850
 LUNCH_PRICE=250
 ADVANCE_SINGLE=1000
 ADVANCE_GROUP=2000
-CHANGE_CUTOFF_HOURS=48

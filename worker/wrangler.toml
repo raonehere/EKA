@@ -11,8 +11,6 @@ PRICE_PER_NIGHT = "1850"
 LUNCH_PRICE = "250"
 ADVANCE_SINGLE = "1000"
 ADVANCE_GROUP = "2000"
-SITE_URL = "https://ekaforest.com"
-CHANGE_CUTOFF_HOURS = "48"
 
 # The UPI ID that receives the advance is not committed to this repo.
 # Set UPI_ID and UPI_NAME in Cloudflare dashboard → Worker → Settings →

@@ -53,17 +53,8 @@ window.EKA_BOOKING = {
     lunchPerHeadPerDay: 250
   },
 
-  /* Google reviews page. */
-  reviewsUrl: 'https://maps.app.goo.gl/ZacFg4FmZhpEeB4y6?g_st=iw',
-
-  /* Free date change: how many hours before check-in the guest can still
-     move the booking from their manage link. */
-  changeCutoffHours: 48,
-
-  /* Where the manage/cancel page lives. Used only in preview mode;
-     once the Worker is live it returns the full link itself. */
-  siteUrl: 'https://ekaforest.com',
-  managePath: 'manage/',
+  /* Google review link for the property (place ID, no shortener). */
+  reviewsUrl: 'https://search.google.com/local/writereview?placeid=ChIJSaOGMuV3BzsR10W-VdfjW3U',
 
   whatsapp: '917012293538',            // country code, no + or spaces
   whatsappMessage: 'Hi EKA Forest, I have a question about booking a stay.',

@@ -1,9 +1,9 @@
 # UPI payment block
 
 The last page of the booking form shows the advance amount with a PhonePe UPI
-QR code. Under the QR it shows the payee name **VIPIN E K**, and a **Pay
-advance now** button opens the guest's UPI app with the amount filled in. The
-guest pays and taps **Send screenshot on WhatsApp** to send proof of payment.
+QR code. Under the QR it shows the payee name **VIPIN E K**, and on mobile a
+**Pay advance now** button opens the guest's UPI app with the amount filled in.
+The guest pays and uploads the payment screenshot (or PDF) right on that page.
 
 There is no payment gateway. You verify each payment by hand and set the row to
 `Confirmed` in Notion.
@@ -19,18 +19,17 @@ There is no payment gateway. You verify each payment by hand and set the row to
 
 - The advance due (₹1,000 for one guest, ₹2,000 for two or more).
 - The PhonePe QR image (`assets/phonepe-qr.jpg`), with **VIPIN E K** under it.
-- A **Pay advance now** button that opens the guest's UPI app with the payee and
-  amount pre-filled.
-- The **Send screenshot on WhatsApp** button.
-- A **Manage your booking** link (the private `/book/manage/` link) to upload a
-  screenshot later, change dates or cancel.
+- On mobile only, a **Pay advance now** button that opens the guest's UPI app
+  with the payee and amount pre-filled. On desktop the button is hidden because
+  the guest scans the QR instead.
+- On mobile, the confirmation is a single full-screen card with the QR, advance
+  amount, **Pay advance now** button and upload form all visible together. Page
+  scrolling is locked so everything fits on one screen.
+- An inline upload form for the payment screenshot or PDF.
 
 Large-group requests hide the QR and money block, because the price is checked
-manually on WhatsApp first. The private manage link is still shown.
-
-On the manage page itself, the guest can upload or replace the payment
-screenshot, move to other dates, or cancel. This works while payment is pending
-or under review, as well as after confirmation.
+manually on WhatsApp first. Date changes and cancellations are handled on
+WhatsApp or from the owner dashboard.
 
 ## Replacing the QR
 

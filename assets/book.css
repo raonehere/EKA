@@ -373,11 +373,28 @@
 .paynow__appnote{margin:0;font-size:12px;line-height:18px;opacity:.7}
 .paynow__appnote[hidden]{display:none}
 
-.paynow__manage{
-  margin:16px 0 0;font-size:12.5px;line-height:20px;color:var(--brown);opacity:.85;
+.paynow__upload{
+  margin:18px 0 0;padding:16px 0 0;border-top:1px solid rgba(101,67,48,.2);
 }
-.paynow__manage[hidden]{display:none}
-.paynow__manage a{color:var(--brown);text-decoration:underline;text-underline-offset:2px}
+.paynow__upload[hidden]{display:none}
+.paynow__upload .field__label{
+  display:block;margin-bottom:6px;font:400 10px/1.4 var(--f-head);
+  letter-spacing:.16em;text-transform:uppercase;opacity:.65;
+}
+.paynow__uploadnote{margin:0 0 10px;font-size:12.5px;line-height:19px;opacity:.8}
+.paynow__upload input[type="file"]{
+  display:block;width:100%;margin-bottom:8px;font-size:14px;color:var(--text);
+}
+.paynow__upload .field__err{min-height:18px;margin:0 0 10px}
+.btn.paynow__uploadbtn{
+  width:100%;font-size:17px;line-height:50px;letter-spacing:.08em;padding:0 12px;
+}
+.paynow__received{
+  margin:18px 0 0;padding:12px 14px;border-radius:10px;
+  background:rgba(101,67,48,.08);border:1px solid rgba(101,67,48,.25);
+  font-size:13px;line-height:20px;color:var(--brown);
+}
+.paynow__received[hidden]{display:none}
 
 .paynow__wa{
   display:flex;align-items:center;justify-content:center;gap:9px;
@@ -416,8 +433,13 @@ body.is-locked{overflow:hidden}
   .summary{max-width:520px}
 }
 @media (max-width:760px){
-  .book{padding-top:52px}
-  .book__reassurance{flex-wrap:wrap;justify-content:center;gap:4px 0;padding:10px 8px;border-radius:20px}
+  .book{padding-top:52px;display:flex;flex-direction:column}
+  .book__head{order:1}
+  .book__reassurance{order:2;flex-wrap:wrap;justify-content:center;gap:4px 0;padding:10px 8px;border-radius:20px}
+  #booking-form{order:3}
+  .inclusions{order:4;width:100%}
+  .book__strip{order:5}
+  .book__faq{order:6}
   .book__reassurance p{padding:0 12px;border-right:0;font-size:12px}
   .book__meta{gap:6px 22px;font-size:13px;margin-top:26px}
   .book__meta p{flex-direction:column;gap:4px}
@@ -450,13 +472,66 @@ body.is-locked{overflow:hidden}
   .paying__spinner{animation:none}
 }
 
+@media (min-width:641px){
+  .paynow__app,.paynow__appnote{display:none !important}
+}
+
 @media (max-width:640px){
-  .paynow__refbar{flex-direction:column;align-items:flex-start;gap:4px}
-  .paynow__refbar strong{font-size:16px}
-  .paynow__grid{grid-template-columns:1fr;gap:18px}
-  .paynow__meta{order:1}
-  .paynow__qrbox{order:2}
-  .paynow__qr{width:170px;height:170px}
+  body.is-booked{overflow:hidden}
+  body.is-booked .site-header,
+  body.is-booked .book__head,
+  body.is-booked .book__reassurance,
+  body.is-booked .book__meta,
+  body.is-booked .book__strip,
+  body.is-booked .book__faq,
+  body.is-booked .site-footer{display:none}
+  body.is-booked .book{padding-top:0}
+  body.is-booked .book__layout{margin-top:0}
+  body.is-booked #booking-form,
+  body.is-booked .book__main,
+  body.is-booked .summary{transform:none !important;filter:none !important;perspective:none !important}
+  body.is-booked .wz-step{animation:none !important}
+  body.is-booked .step__head{display:none}
+  body.is-booked .summary{
+    background:none;border:0;border-radius:0;padding:0;margin:0;max-width:none;
+  }
+  body.is-booked .summary > :not(.paynow){display:none}
+  body.is-booked .summary .paynow{
+    position:fixed;inset:0;z-index:200;
+    display:flex;flex-direction:column;justify-content:center;
+    margin:0;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));
+    border:0;border-radius:0;overflow:hidden;
+    background:var(--paper);
+    box-shadow:none;
+  }
+  body.is-booked .summary .paynow[hidden]{display:none}
+  .paynow__tag{display:none}
+  .paynow__title{font-size:21px;line-height:25px;margin-bottom:6px}
+  .paynow__lead{display:none}
+  .paynow__refbar{flex-direction:row;align-items:baseline;gap:8px;margin-bottom:10px;padding:7px 11px}
+  .paynow__refbar span{font-size:9px;letter-spacing:.1em}
+  .paynow__refbar strong{font-size:14px;letter-spacing:.08em}
+  .paynow__grid{
+    grid-template-columns:128px minmax(0,1fr);gap:14px;align-items:center;
+    padding:10px 0;
+  }
+  .paynow__qrbox{order:1}
+  .paynow__meta{order:2}
+  .paynow__qr{width:128px;height:128px;padding:5px}
+  .paynow__qrname{margin-top:6px;font-size:12px;letter-spacing:.12em}
+  .paynow__qrnote{display:none}
+  .paynow__label{font-size:9px;letter-spacing:.12em}
+  .paynow__amount{margin:2px 0 8px;font-size:25px}
+  .paynow__app{margin:0;font-size:14px;line-height:40px;letter-spacing:.06em;padding:0 8px}
+  .paynow__appnote{display:none}
+  .paynow__upload{margin:10px 0 0;padding:10px 0 0}
+  .paynow__upload .field__label{font-size:9px;margin-bottom:4px}
+  .paynow__uploadnote{display:none}
+  .paynow__upload input[type="file"]{margin-bottom:4px;font-size:13px}
+  .paynow__upload .field__err{min-height:0;margin:0 0 4px}
+  .btn.paynow__uploadbtn{font-size:15px;line-height:42px;letter-spacing:.06em}
+  .paynow__note{margin-top:8px;padding:6px 9px;font-size:11px;line-height:15px}
+  .paynow__preview{margin-top:8px;padding:6px 9px;font-size:11px;line-height:15px}
   .paynow__wa{font-size:15px;letter-spacing:.05em;gap:8px;line-height:20px;padding:12px 12px}
   .paynow__wa svg{width:18px;height:18px}
 }

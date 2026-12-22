@@ -109,11 +109,14 @@
     payAmount: $('#pay-amount'),
     payApp: $('#pay-app'),
     payAppNote: $('#pay-app-note'),
-    payManageWrap: $('#pay-manage-wrap'),
-    payManage: $('#pay-manage'),
     payRef: $('#pay-ref'),
     payNote: $('#pay-note'),
     payPreview: $('#pay-preview'),
+    payUpload: $('#pay-upload'),
+    payShot: $('#pay-shot'),
+    payShotError: $('#pay-shot-error'),
+    payShotSubmit: $('#pay-shot-submit'),
+    payShotDone: $('#pay-shot-done'),
     payWa: $('#pay-wa'),
     payWaLabel: $('#pay-wa-label')
   };
@@ -620,8 +623,7 @@
   }
 
   /* ---------------- payment summary ---------------------------------------- */
-  var NOT_HELD = 'Your dates are not blocked yet. Send the screenshot on WhatsApp within a couple of hours ' +
-    'and we will confirm them. If someone else gets in first, message us and we will move your advance to other dates.';
+  var NOT_HELD = 'Dates are not held until your screenshot reaches us. Upload within a couple of hours to keep them.';
 
   function busy(on, text) {
     state.busy = on;
@@ -648,7 +650,6 @@
     return {
       reference: ref,
       token: 'demo',
-      manageUrl: '../manage/?r=' + encodeURIComponent(ref) + '&k=demo',
       large: isLarge(),
       amount: advanceDue(),
       upi: { link: '' }
@@ -664,7 +665,7 @@
     return WA ? 'https://wa.me/' + WA + '?text=' + encodeURIComponent(message) : '#';
   }
 
-  /* ---------------- last page: payment summary + WhatsApp ------------- */
+  /* ---------------- last page: payment summary + upload ---------------- */
   function showBooked(opts) {
     opts = opts || {};
     var order = state.order;
@@ -672,6 +673,7 @@
     var large = !!opts.large || !!order.large;
 
     state.booked = true;
+    document.body.classList.add('is-booked');
     el.reserveBlock.hidden = true;
     if (el.summaryPay) el.summaryPay.hidden = true;
     if (el.finishNav) el.finishNav.hidden = true;
@@ -682,21 +684,35 @@
     el.payRef.textContent = order.reference;
     el.finishTitle.textContent = large ? 'Request sent' : 'Booking received';
 
+    if (el.payShotError) el.payShotError.textContent = '';
+    if (el.payShot) el.payShot.value = '';
+    if (el.payShotSubmit) {
+      el.payShotSubmit.disabled = false;
+      el.payShotSubmit.textContent = 'Upload screenshot';
+    }
+    if (el.payShotDone) {
+      el.payShotDone.hidden = true;
+      el.payShotDone.textContent = '';
+    }
+
     if (large) {
       el.paynowTag.textContent = 'Request received';
       el.paynowTitle.textContent = 'We have your request';
       el.paynowLead.textContent = 'Thanks. Groups this size need a quick check first. We will look at availability for your dates and send you the price on WhatsApp. Nothing is charged yet.';
       if (el.paynowGrid) el.paynowGrid.hidden = true;
+      if (el.payUpload) el.payUpload.hidden = true;
       el.payNote.hidden = true;
       el.payWaLabel.textContent = 'Message us on WhatsApp';
       el.payWa.href = waHref('Hi EKA Forest, my request reference is ' + order.reference + '.');
+      el.payWa.hidden = !WA;
     } else {
       el.paynowTag.textContent = opts.preview ? 'Preview' : 'Booking received';
       el.paynowTitle.textContent = 'Pay the advance by UPI';
       el.paynowLead.textContent = state.visitType === 'event'
-        ? "Your booking is saved. Pay the advance by UPI, then send us your payment screenshot on WhatsApp. We'll confirm your dates, the total for your group and the balance on WhatsApp."
-        : 'Your booking is saved. Pay the advance by UPI, then send us your payment screenshot on WhatsApp. We check it and confirm your dates.';
+        ? "Your booking is saved. Pay the advance by UPI, then upload your payment screenshot here. We'll confirm your dates, the total for your group and the balance on WhatsApp."
+        : 'Your booking is saved. Pay the advance by UPI, then upload your payment screenshot here. We check it and confirm your dates.';
       if (el.paynowGrid) el.paynowGrid.hidden = false;
+      if (el.payUpload) el.payUpload.hidden = false;
       el.payAmount.textContent = rupees(advanceDue());
       var link = paymentLink();
       if (el.payApp) {
@@ -706,26 +722,81 @@
       if (el.payAppNote) el.payAppNote.hidden = DEMO || !link;
       el.payNote.hidden = false;
       el.payNote.textContent = NOT_HELD;
-
-      var n = diffDays(state.start, state.end);
-      var msg = 'Hi EKA Forest, I have booked ' + order.reference + ' for ' +
-        fmtShort(state.start) + ' to ' + fmtShort(state.end) + ' (' + plural(n, 'night') + ', ' +
-        guestLine() + '). Advance ' + rupees(advanceDue()) + ". I'm sending my payment screenshot here.";
-      el.payWaLabel.textContent = 'Send screenshot on WhatsApp';
-      el.payWa.href = waHref(msg);
+      el.payWa.hidden = true;
     }
-
-    if (el.payManageWrap) {
-      var manage = order.manageUrl || '';
-      el.payManageWrap.hidden = !manage;
-      if (manage && el.payManage) el.payManage.href = manage;
-    }
-
-    if (!WA) el.payWa.hidden = true;
 
     var top = el.paynow.getBoundingClientRect().top + window.pageYOffset - 24;
     window.scrollTo({ top: top, behavior: 'smooth' });
-    try { el.payWa.focus({ preventScroll: true }); } catch (e) {}
+    var focusTarget = large ? el.payWa : el.payShot;
+    if (focusTarget && !focusTarget.hidden) {
+      try { focusTarget.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+
+  function uploadScreenshot() {
+    if (!state.order || state.busy) return;
+    el.payShotError.textContent = '';
+    var file = el.payShot.files && el.payShot.files[0];
+    if (!file) { el.payShotError.textContent = 'Please choose your payment screenshot.'; return; }
+    if (file.size > 8 * 1024 * 1024) {
+      el.payShotError.textContent = 'That file is too large. Please pick one under 8 MB.';
+      return;
+    }
+    var type = String(file.type || '').toLowerCase();
+    if (type.indexOf('image/') !== 0 && type !== 'application/pdf') {
+      el.payShotError.textContent = 'Please upload a photo, a screenshot or a PDF of the payment.';
+      return;
+    }
+
+    var done = function (status) {
+      state.order.status = status || 'Payment review';
+      el.payUpload.hidden = true;
+      el.payShot.value = '';
+      el.payShotDone.hidden = false;
+      el.payShotDone.textContent = 'Screenshot received. We are checking your payment and will confirm your stay on WhatsApp.';
+      el.payNote.hidden = true;
+      el.paynowTag.textContent = 'Screenshot received';
+      el.paynowTitle.textContent = 'We are checking your payment';
+      el.paynowLead.textContent = 'Your screenshot has reached us. We check the credit by hand and confirm your stay on WhatsApp, usually within a few hours.';
+      el.payShotSubmit.disabled = false;
+      el.payShotSubmit.textContent = 'Upload screenshot';
+      el.payShotDone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    if (DEMO) {
+      el.payShotSubmit.disabled = true;
+      el.payShotSubmit.textContent = 'Uploading…';
+      setTimeout(function () { done('Payment review'); }, 700);
+      return;
+    }
+
+    el.payShotSubmit.disabled = true;
+    el.payShotSubmit.textContent = 'Uploading…';
+    var fd = new FormData();
+    fd.append('reference', state.order.reference);
+    fd.append('token', state.order.token || '');
+    fd.append('file', file, file.name || 'screenshot');
+    fetch(API + '/bookings/screenshot', { method: 'POST', body: fd })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          return { ok: res.ok, body: body };
+        });
+      })
+      .then(function (out) {
+        if (!out.ok) {
+          el.payShotSubmit.disabled = false;
+          el.payShotSubmit.textContent = 'Upload screenshot';
+          el.payShotError.textContent = out.body.error ||
+            'We could not upload that screenshot. Please try again.';
+          return;
+        }
+        done(out.body.status || 'Payment review');
+      })
+      .catch(function () {
+        el.payShotSubmit.disabled = false;
+        el.payShotSubmit.textContent = 'Upload screenshot';
+        el.payShotError.textContent = 'We could not reach the booking service. Please try again.';
+      });
   }
 
   async function uploadIdProof(file) {
@@ -866,6 +937,8 @@
     if (step < 4) { goNext(); return; }
     submit();
   });
+
+  if (el.payShotSubmit) el.payShotSubmit.addEventListener('click', uploadScreenshot);
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-next]'), function (b) {
     b.addEventListener('click', goNext);

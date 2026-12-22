@@ -6,14 +6,15 @@ your Notion token.
 
 There is **no payment gateway**. The guest pays a fixed advance (₹1,000 for one
 guest, ₹2,000 for two or more) by UPI. The last step shows the advance amount,
-the PhonePe UPI QR (`assets/phonepe-qr.jpg`), a **Pay advance now** button that
-opens their UPI app with the amount filled in, and a WhatsApp button; the guest
-pays and sends the screenshot on WhatsApp so you can check the credit and
-confirm the row in Notion. See `docs/upi-payment-block.md` for the QR setup.
+the PhonePe UPI QR (`assets/phonepe-qr.jpg`), a **Pay advance now** button
+(mobile only) that opens their UPI app with the amount filled in, and an inline
+upload for the payment screenshot; the guest pays and uploads the screenshot so
+you can check the credit and confirm the row in Notion. See
+`docs/upi-payment-block.md` for the QR setup.
 
 ```
 Guest
-  → /book/form/  (GitHub Pages: calendar, form, UPI QR, WhatsApp button)
+  → /book/form/  (GitHub Pages: calendar, form, UPI QR, screenshot upload)
       → Cloudflare Worker  (API + Notion token)
           → Notion database   (bookings, blocking, ID proof)
 ```
@@ -77,9 +78,9 @@ and a booking still saves.
 | `Tents` | Number | overrides the tent count. Without it: one tent per two guests, and a solo guest gets a whole tent |
 | `Advance` | Number | the advance paid for each row (₹1,000 one guest, ₹2,000 two or more) |
 | `Children under 10` | Number | declared children, kept out of `Number of people` |
-| `Manage token` | Text | holds the private move/cancel key. Without it one is derived from `MANAGE_SECRET`, which works just as well |
-| `Moves` | Number | how many times the guest changed dates |
-| `Last change` | Date | **time off**, set when a guest moves their booking; this is what the dashboard counts |
+| `Upload token` | Text | holds the private upload key for screenshots and ID proof. Without it one is derived from `UPLOAD_SECRET` (or `NOTION_TOKEN`), which works just as well |
+| `Moves` | Number | legacy counter, kept so existing rows stay readable |
+| `Last change` | Date | **time off**, set when dates are edited; this is what the dashboard counts |
 | `Paid at` | Date | **time on**, stamped when you press Confirm |
 | `Type` | Select | `Booking` / `Blocked` |
 | `Source` | Select | `Website` / `WhatsApp` / `Manual` |
@@ -202,8 +203,7 @@ hand. If the payment account changes, replace the QR image and update `UPI_ID` /
    | `NOTION_DB` | Secret | the 32-character database id |
    | `UPI_ID` | Secret | your PhonePe UPI ID, not committed to the repo |
    | `UPI_NAME` | Secret | `VIPIN E K` |
-   | `SITE_URL` | Text | `https://ekaforest.com` |
-   | `MANAGE_SECRET` | Secret | any long random string |
+   | `UPLOAD_SECRET` | Secret | optional, any long random string; signs upload tokens (falls back to `NOTION_TOKEN`) |
    | `OWNER_TOKEN` | Secret | your dashboard password, e.g. 40 random characters |
    | `WA_NOTIFY` | Text | optional, no longer needed for the daily update |
    | `ALLOWED_ORIGINS` | Text | `https://ekaforest.com,https://www.ekaforest.com` |
@@ -213,7 +213,6 @@ hand. If the payment account changes, replace the QR image and update `UPI_ID` /
    | `LUNCH_PRICE` | Text | `250`, optional lunch per person per day |
    | `ADVANCE_SINGLE` | Text | `1000`, advance for one guest |
    | `ADVANCE_GROUP` | Text | `2000`, advance for two or more guests |
-   | `CHANGE_CUTOFF_HOURS` | Text | `48` (optional) |
 
 5. **Deploy** again after adding the variables.
 6. Copy the Worker URL from the top of the Worker's page, or from
@@ -235,7 +234,7 @@ cd worker
 wrangler login
 wrangler secret put NOTION_TOKEN
 wrangler secret put NOTION_DB
-wrangler secret put MANAGE_SECRET
+wrangler secret put UPLOAD_SECRET
 wrangler deploy
 ```
 
@@ -262,9 +261,9 @@ https://eka-booking.raonehere.workers.dev/health
 ```
 
 You get raw JSON back, no styling. That is the point: it is a diagnostic, not
-a page. Guest-facing pages are `/book/` and `/book/manage/` on the website , 
-the Worker only ever answers `/health`, `/availability`, `/bookings`,
-`/bookings/screenshot`, `/booking`, `/booking/reschedule`, `/booking/cancel`.
+a page. The guest-facing page is `/book/` on the website; the Worker only ever
+answers `/health`, `/availability`, `/bookings`, `/bookings/screenshot`,
+`/bookings/id` and the `/owner/` endpoints.
 
 (If you see `Hello World!` or a 404, the code was not pasted, or the URL is
 missing `/health`.)
@@ -273,7 +272,7 @@ You want:
 
 ```json
 { "ok": true, "notion": true, "upi": true, "units": 11, "capacity": 2,
-  "blocks": ["Payment review", "Confirmed"], "manage": true,
+  "blocks": ["Payment review", "Confirmed"],
   "owner": true, "database": "EKA Bookings", "missing": [] }
 ```
 
@@ -305,34 +304,17 @@ It should return a `nights` object with a number of free tents for each date.
 
 ---
 
-## 6. The guest's private link (move / cancel)
+## 6. Guest uploads
 
-Reserving returns a `manageUrl`, for example
-`https://ekaforest.com/book/manage/?r=EKA-261201-7F3A&k=9c1f…`. It appears on the
-confirmation screen as "open your booking". The guest can keep that message or
-bookmark the page.
+There is no guest-facing manage page. After reserving, the Worker returns a
+booking `reference` and a private upload `token` to the confirmation page; the
+page uses them to upload the payment screenshot (`POST /bookings/screenshot`)
+and the ID proof (`POST /bookings/id`).
 
-- `GET /booking?r=&k=` → the booking plus free tents, with its *own* nights left out
-- `POST /booking/reschedule` → moves the dates, keeps the advance, appends to `Notes`
-- `POST /booking/cancel` → sets `Booking status = Cancelled` and frees the nights
-
-The `k` token is `HMAC-SHA256(MANAGE_SECRET, "manage:" + reference)` cut to 32 hex
-characters, so it cannot be guessed from the reference.
-
-Rules built in:
-
-- The private link lets the guest upload a payment screenshot, move dates or
-  cancel for any booking that is not cancelled, including while payment is
-  still pending or under review.
-- Moves are free and unlimited until `CHANGE_CUTOFF_HOURS` (default 48) before
-  check-in. After that the page asks the guest to message you.
-- Cancelling is always allowed until the booking is cancelled. Any advance
-  already paid is not refunded; the copy says so before the guest taps the
-  button.
-- The booking's own nights are excluded when the new dates are checked, so
-  shifting a stay by a night never fails with a false "full".
-- The private link is shown on the booking confirmation page as **Manage your
-  booking**.
+The token is `HMAC-SHA256(UPLOAD_SECRET, "upload:" + reference)` cut to 32 hex
+characters (or `NOTION_TOKEN` when `UPLOAD_SECRET` is not set), so it cannot be
+guessed from the reference. Date changes and cancellations are handled by hand
+on WhatsApp or from the owner dashboard.
 
 ---
 
@@ -354,7 +336,7 @@ What it shows:
 |---|---|
 | Tents tonight | tents blocked tonight out of 11, and how many are free |
 | Guests tonight | paying guests plus under-10s currently booked in |
-| Arriving / Leaving today | today's movements, each with a one-tap WhatsApp link |
+| Arriving / Leaving today | today's movements, each with a one-tap WhatsApp link; departing guests get a thank-you message with a link to leave a Google review |
 | Advance received | money you have marked `Confirmed` |
 | Waiting for you | money sitting in `Payment review`, plus unpaid forms |
 | Insights | people who arrived in the last three months, month by month |
@@ -582,28 +564,21 @@ shows the same account, and nothing is saved, useful for review.
 3. Three paying guests → **two tents**. A solo guest → one whole tent.
 4. Submit with an empty name / bad phone / no stay type / no ID → inline errors.
 5. Submit properly → the last page shows the payment summary inline (reference,
-   advance, PhonePe QR, **Pay advance now** button) with a **Send screenshot on
-   WhatsApp** button.
-6. Tap **Pay advance now** (or scan the QR), pay the advance, then tap the
-   WhatsApp button → WhatsApp opens with the booking reference, dates and
-   advance prefilled; attach the payment screenshot and send it.
+   advance, PhonePe QR, **Pay advance now** button on mobile) and the inline
+   upload form for the payment screenshot.
+6. Tap **Pay advance now** (mobile) or scan the QR, pay the advance, then upload
+   the payment screenshot on the page.
 7. In Notion: a row exists with `Booking status = Pending payment` and the
-   uploaded ID in `ID proof`. When the screenshot arrives on WhatsApp, check the
-   credit and set the row to `Confirmed`.
-8. Open the **Manage your booking** link from the confirmation page while the
-   booking is still `Pending payment` → upload a screenshot, move dates or
-   cancel from the same private link. Uploading moves the row to `Payment
-   review`; the owner dashboard and Notion show it.
-9. Set it to `Confirmed` → the dates stay blocked and the manage page shows the
-   two action buttons.
-10. Block a date in Notion (`Type = Blocked`, `Tents = 11`) → it disappears from
-    the calendar within 30 seconds.
-11. Book without sending the screenshot → the calendar does **not** change.
+   uploaded ID in `ID proof`. Uploading the screenshot moves the row to
+   `Payment review`; check the credit and set the row to `Confirmed`.
+8. Set it to `Confirmed` → the dates stay blocked.
+9. Block a date in Notion (`Type = Blocked`, `Tents = 11`) → it disappears from
+   the calendar within 30 seconds.
+10. Book without sending the screenshot → the calendar does **not** change.
     Confirming the row in Notion → the dates disappear from the calendar.
-12. Open the manage link → move to free dates, then cancel. Both update Notion.
-13. In Reduce availability, add a phone number → the Notion `Phone` column and
+11. In Reduce availability, add a phone number → the Notion `Phone` column and
     that night's Availability list both show it with a WhatsApp link.
-14. In Next 30 days, edit a booking's check-in/check-out dates (or nights or
+12. In Next 30 days, edit a booking's check-in/check-out dates (or nights or
     people) → Total and Balance recalculate in the table and in Notion. A
     blocked row also appears there, and its dates, tents or cancel action update
     Notion.
@@ -622,8 +597,7 @@ before announcing it.
   Under-10s are free, share your tent, and are only declared.
 - The guest ticks a box that accepts the advance terms, and the time is stored in
   Notion (`Terms accepted`).
-- Transferable: moving the dates from the private link carries the advance over
-  (as often as they like before the 48-hour cutoff).
+- Transferable: if you move a guest's dates by hand, the advance carries over.
 - It is **adjusted against the final bill**; the balance is collected at the
   property. Nothing on the site charges more than the advance shown.
 - Refunds are manual and entirely your call. The site promises none.

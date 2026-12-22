@@ -9,6 +9,7 @@
   var API = String(cfg.apiBase || '').replace(/\/$/, '');
   var DEMO = !API;
   var TOKEN_KEY = 'eka-owner-key';
+  var REVIEWS_URL = String(cfg.reviewsUrl || 'https://search.google.com/local/writereview?placeid=ChIJSaOGMuV3BzsR10W-VdfjW3U');
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var el = {
@@ -157,7 +158,7 @@
 
     paintInsights(data.insights);
     paintPeople(el.arrivals, data.todayArrivals, 'Nobody arriving today.');
-    paintPeople(el.departures, data.todayDepartures, 'Nobody leaving today.');
+    paintPeople(el.departures, data.todayDepartures, 'Nobody leaving today.', 'leaving');
     paintRows(data.upcoming);
 
     el.upcomingNote.textContent = data.changes.today
@@ -197,7 +198,7 @@
     el.insightsNote.textContent = 'People who arrived, by check-in month.';
   }
 
-  function paintPeople(list, items, emptyText) {
+  function paintPeople(list, items, emptyText, kind) {
     list.innerHTML = '';
     if (!items.length) {
       var li = document.createElement('li');
@@ -206,16 +207,18 @@
       list.appendChild(li);
       return;
     }
+    var leaving = kind === 'leaving';
     items.forEach(function (b) {
       var li = document.createElement('li');
       li.className = 'person';
-      var link = waLink(b.phone, guestMessage(b));
+      var link = waLink(b.phone, leaving ? reviewMessage(b) : guestMessage(b));
       li.innerHTML =
         '<span class="person__name">' + escapeHTML(b.name || '') + '</span>' +
         '<span class="person__meta">' + b.guests + (b.guests === 1 ? ' guest' : ' guests') +
         (b.children ? ' + ' + b.children + ' children' : '') +
         ' · ' + b.tents + ' A-frame tent' + (b.tents === 1 ? '' : 's') + ' · ' + escapeHTML(b.reference) + '</span>' +
-        (link ? '<a class="person__wa" data-wa="' + escapeHTML(b.reference) + '" href="' + link + '" target="_blank" rel="noopener">WhatsApp</a>' : '');
+        (link ? '<a class="person__wa" data-wa="' + escapeHTML(b.reference) + '" href="' + link + '" target="_blank" rel="noopener">' +
+          (leaving ? 'WhatsApp: thank you + review' : 'WhatsApp') + '</a>' : '');
       list.appendChild(li);
     });
   }
@@ -224,6 +227,21 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
+  }
+
+  /* Thank-you note with a review link, sent when a guest checks out. */
+  function reviewMessage(b) {
+    return [
+      'Hi ' + (b.name || 'there') + ',',
+      '',
+      'Thanks for staying at EKA Forest. Hope you had a good time and reached home safely.',
+      '',
+      'If you have a minute, please leave us a review on Google. It really helps us:',
+      REVIEWS_URL,
+      '',
+      'Hope to see you again!',
+      'EKA Forest'
+    ].join('\n');
   }
 
   /* The WhatsApp message sent to a guest from the dashboard. Wording depends on
@@ -276,6 +294,13 @@
     lines.push('• Map pin: https://maps.app.goo.gl/JCedDdfNPkiZp1kc8');
     lines.push('• Contact: +91 70122 93538');
     lines.push('• Network that works here: Jio or BSNL');
+    lines.push('• The checkpost closes at 6 PM. Please plan to reach before that.');
+    lines.push('• Carry light luggage. We do not have staff to help with luggage.');
+    lines.push('');
+    lines.push('*Food*');
+    lines.push('• We serve non-veg by default. If you prefer veg, please let us know.');
+    lines.push('• There are no restaurants nearby, and groceries are about 20 minutes away.');
+    lines.push('• If you would like lunch or an extra meal, please tell us at least 1 day before. We cannot arrange food without prior intimation.');
     lines.push('');
     lines.push('*Please bring*');
     lines.push('• Warm clothes');
@@ -1139,6 +1164,7 @@
     );
 
     var upcoming = [
+      { reference: 'EKA-261118-Z9Y8', name: 'Kavya & Rohan', phone: '919000000006', checkIn: plus(-2), checkOut: t, nights: 2, guests: 2, children: 0, tents: 1, status: 'Confirmed', advance: 2000, total: 7400, balance: 5400, pricePerGuest: 1850, visitType: 'regular', fullyPaid: true, screenshot: true, screenshotUrl: demoShot, moves: 0, notes: '' },
       { reference: 'EKA-261119-A1B2', name: 'Meera Nair', phone: '919000000001', checkIn: t, checkOut: plus(2), nights: 2, guests: 2, children: 0, tents: 1, status: 'Confirmed', advance: 1480, total: 7400, balance: 5920, pricePerGuest: 1850, visitType: 'regular', fullyPaid: false, screenshot: true, screenshotUrl: demoShot, moves: 0, notes: '' },
       { reference: 'EKA-261120-C3D4', name: 'Arjun & family', phone: '919000000002', checkIn: t, checkOut: plus(3), nights: 3, guests: 4, children: 2, tents: 2, status: 'Payment review', advance: 3330, total: 16650, balance: 13320, pricePerGuest: 1850, visitType: 'regular', fullyPaid: false, screenshot: false, moves: 1, notes: '' },
       { reference: 'EKA-261122-E5F6', name: 'Lena Fischer', phone: '491700000003', checkIn: plus(4), checkOut: plus(7), nights: 3, guests: 1, children: 0, tents: 1, status: 'Confirmed', advance: 1000, total: 0, balance: 0, pricePerGuest: 0, visitType: 'event', fullyPaid: false, screenshot: false, moves: 0, notes: '' },

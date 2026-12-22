@@ -6,9 +6,6 @@
  *   POST /bookings            → validates dates and holds them in Notion (no payment gateway)
  *   POST /bookings/id         → stores the guest's ID proof (photo or PDF) in Notion
  *   POST /bookings/screenshot → stores the guest's UPI payment screenshot in Notion
- *   GET  /booking             → one booking, for the private manage link
- *   POST /booking/reschedule  → guest moves their own dates (advance carries over)
- *   POST /booking/cancel      → guest cancels; the nights free up, advance is not refunded
  *
  *   GET  /owner/summary       → numbers for the owner dashboard
  *   GET  /owner/availability  → free A-frame tents and people for one night
@@ -27,9 +24,9 @@
  * the owner later, and the total and balance are sent on WhatsApp.
  *
  * Secrets and settings live in Worker environment variables:
- *   NOTION_TOKEN, NOTION_DB, UPI_ID, UPI_NAME, MANAGE_SECRET, SITE_URL,
+ *   NOTION_TOKEN, NOTION_DB, UPI_ID, UPI_NAME, UPLOAD_SECRET,
  *   ALLOWED_ORIGINS, UNITS, TENT_CAPACITY, PRICE_PER_NIGHT, LUNCH_PRICE,
- *   ADVANCE_SINGLE, ADVANCE_GROUP, CHANGE_CUTOFF_HOURS,
+ *   ADVANCE_SINGLE, ADVANCE_GROUP,
  *   OWNER_TOKEN, EXPENSES_CSV_URL (the expenses data as JSON)
  *
  * Notion property names live in FIELDS, just below. That map is the only place
@@ -70,9 +67,6 @@ export default {
       else if (path === '/bookings') res = await createBooking(request, env);
       else if (path === '/bookings/screenshot') res = await uploadScreenshot(request, env);
       else if (path === '/bookings/id') res = await uploadIdProof(request, env);
-      else if (path === '/booking' && request.method === 'GET') res = await getBooking(url, env);
-      else if (path === '/booking/reschedule') res = await rescheduleBooking(request, env);
-      else if (path === '/booking/cancel') res = await cancelBooking(request, env);
       else if (path === '/owner/summary' && request.method === 'GET') res = await ownerSummary(request, env);
       else if (path === '/owner/availability' && request.method === 'GET') res = await ownerAvailability(request, env);
       else if (path === '/owner/digest' && request.method === 'GET') res = await ownerDigest(request, env);
@@ -136,7 +130,6 @@ function advanceFor(env, total, heads) {
   const due = (Number(heads) || 1) > 1 ? advanceGroup(env) : advanceSingle(env);
   return Math.min(total, due);
 }
-function cutoffHours(env) { return Math.max(0, parseInt(env.CHANGE_CUTOFF_HOURS || '48', 10)); }
 
 function todayIST() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -212,7 +205,7 @@ const FIELDS = {
   tents:      { prop: 'Tents',                       type: 'number', optional: true },
   advance:    { prop: 'Advance',                     type: 'number', optional: true },
   children:   { prop: 'Children under 10',           type: 'number', optional: true },
-  token:      { prop: 'Manage token',                type: 'rich_text', optional: true },
+  token:      { prop: 'Upload token', aliases: ['Manage token'], type: 'rich_text', optional: true },
   moves:      { prop: 'Moves',                       type: 'number', optional: true },
   lastChange: { prop: 'Last change',                 type: 'date', optional: true },
   paidAt:     { prop: 'Paid at',                     type: 'date', optional: true },
@@ -244,8 +237,9 @@ function resolveColumns(propertyKeys) {
   const keys = propertyKeys || [];
   const map = {};
   for (const key of Object.keys(FIELDS)) {
-    const want = FIELDS[key].prop;
-    map[key] = keys.find(k => norm(k) === norm(want)) || want;
+    const field = FIELDS[key];
+    const names = [field.prop].concat(field.aliases || []).map(norm);
+    map[key] = keys.find(k => names.includes(norm(k))) || field.prop;
   }
   return map;
 }
@@ -513,7 +507,7 @@ async function createBooking(request, env) {
   }
 
   const reference = referenceFor(checkIn);
-  const token = await manageToken(env, reference);
+  const token = await uploadToken(env, reference);
   try { await ensureColumns(env, ['total', 'balance', 'price', 'stayType', 'fullyPaid', 'lunches', 'under5']); }
   catch (err) { console.error('could not add pricing columns', err); }
   const C = await columns(env);
@@ -566,7 +560,6 @@ async function createBooking(request, env) {
   return json({
     reference,
     token,
-    manageUrl: token ? manageUrl(env, reference, token) : '',
     large,
     visitType,
     amount: advanceDue,
@@ -641,14 +634,14 @@ async function patchPage(env, pageId, properties, version) {
   throw new Error('Notion rejected the update');
 }
 
-/* --------------------------------------------------------------- manage links */
+/* -------------------------------------------------------------- upload token */
 
-/** Private token for a booking. Derived from a server secret, so it can never be
- *  guessed from the reference, and it does not need to be stored to be valid. */
-async function manageToken(env, reference) {
-  const secret = env.MANAGE_SECRET || env.NOTION_TOKEN || '';
+/** Private token for a booking's uploads. Derived from a server secret, so it can
+ *  never be guessed from the reference, and it does not need to be stored to be valid. */
+async function uploadToken(env, reference) {
+  const secret = env.UPLOAD_SECRET || env.NOTION_TOKEN || '';
   if (!secret) return '';
-  const hex = await hmacHex(secret, `manage:${reference}`);
+  const hex = await hmacHex(secret, `upload:${reference}`);
   return hex.slice(0, 32);
 }
 
@@ -656,13 +649,8 @@ async function tokenMatches(env, reference, token, stored) {
   const given = String(token || '');
   if (!given) return false;
   if (stored) return safeEqual(stored, given);
-  const expected = await manageToken(env, reference);
+  const expected = await uploadToken(env, reference);
   return !!expected && safeEqual(expected, given);
-}
-
-function manageUrl(env, reference, token) {
-  const base = String(env.SITE_URL || 'https://ekaforest.com').replace(/\/+$/, '');
-  return `${base}/book/manage/?r=${encodeURIComponent(reference)}&k=${token}`;
 }
 
 async function findPageByReference(env, reference) {
@@ -729,12 +717,6 @@ function readBooking(page, env) {
   };
 }
 
-/** Guests can move their dates until this moment. Check-in is 1 PM IST. */
-function changeClosesAt(checkIn, env) {
-  const checkInMidnight = Date.parse(checkIn + 'T00:00:00+05:30');
-  return checkInMidnight - cutoffHours(env) * 3600000;
-}
-
 /* ------------------------------------------------------ payment screenshot */
 
 /** Store the guest's UPI screenshot in Notion and move the row to review. */
@@ -778,7 +760,7 @@ async function uploadScreenshot(request, env) {
     return json({ error: 'This booking is already confirmed, so no screenshot is needed.' }, 409, cors);
   }
   if (!(booking.advance > 0)) {
-    return json({ error: 'Your group request is being checked. Please send the screenshot on WhatsApp.' }, 409, cors);
+    return json({ error: 'Your group request is being checked. We will message you on WhatsApp.' }, 409, cors);
   }
 
   const ext = isPdf ? 'pdf' : (type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
@@ -808,7 +790,7 @@ async function uploadScreenshot(request, env) {
   } catch (err) {
     console.error('Notion file upload failed', err);
     return json({
-      error: 'We could not store the screenshot. Please send it to us on WhatsApp instead.',
+      error: 'We could not store the screenshot. Please try again, or message us on WhatsApp.',
       detail: String(err && err.message || err).slice(0, 200)
     }, 502, cors);
   }
@@ -829,7 +811,7 @@ async function uploadScreenshot(request, env) {
   } catch (err) {
     console.error('Screenshot attach failed', err);
     return json({
-      error: 'The screenshot uploaded but we could not attach it to your booking. Please send it to us on WhatsApp.',
+      error: 'The screenshot uploaded but we could not attach it to your booking. Please try again, or message us on WhatsApp.',
       detail: String(err && err.message || err).slice(0, 200)
     }, 502, cors);
   }
@@ -837,8 +819,7 @@ async function uploadScreenshot(request, env) {
   return json({
     ok: true,
     reference,
-    status: 'Payment review',
-    manageUrl: manageUrl(env, reference, booking.token || token)
+    status: 'Payment review'
   }, 200, cors);
 }
 
@@ -925,186 +906,6 @@ async function uploadIdProof(request, env) {
   }
   return json({ ok: true, reference });
 }
-
-/* ------------------------------------------------------------------ manage */
-
-/** Shared guard for all three manage endpoints. */
-async function loadManagedBooking(env, reference, token) {
-  if (!reference || !token) return { error: json({ error: 'This link is incomplete.' }, 400) };
-  if (!(env.MANAGE_SECRET || env.NOTION_TOKEN)) {
-    return { error: json({ error: 'Manage links are not configured yet.' }, 503) };
-  }
-  const page = await findPageByReference(env, reference);
-  if (!page) return { error: json({ error: 'We could not find that booking.' }, 404) };
-  const booking = readBooking(page);
-  const ok = await tokenMatches(env, booking.reference, token, booking.token);
-  if (!ok) return { error: json({ error: 'That link is not valid for this booking.' }, 403) };
-  return { page, booking };
-}
-
-async function getBooking(url, env) {
-  const reference = clean(url.searchParams.get('r'), 40).toUpperCase();
-  const token = clean(url.searchParams.get('k'), 64);
-  const found = await loadManagedBooking(env, reference, token);
-  if (found.error) return found.error;
-
-  const { booking } = found;
-  const today = todayIST();
-  const from = isDate(url.searchParams.get('from')) ? url.searchParams.get('from') : today;
-  let to = isDate(url.searchParams.get('to')) ? url.searchParams.get('to') : addDays(from, 90);
-  if (to <= from) to = addDays(from, 90);
-  if (nightsBetween(from, to) > 400) to = addDays(from, 400);
-
-  const stays = await loadStays(env, from, to, booking.pageId);
-  const nights = computeNights(stays, from, to, units(env));
-
-  const closesAt = changeClosesAt(booking.checkIn, env);
-  return json({
-    booking: {
-      reference: booking.reference,
-      name: booking.name,
-      checkIn: booking.checkIn,
-      checkOut: booking.checkOut,
-      nights: booking.nights,
-      guests: booking.guests,
-      childrenUnder10: booking.childrenUnder10,
-      tents: booking.tents,
-      status: booking.status,
-      advance: booking.advance,
-      screenshot: booking.screenshot,
-      notes: booking.notes
-    },
-    units: units(env),
-    capacity: capacity(env),
-    cutoffHours: cutoffHours(env),
-    changeClosesAt: new Date(closesAt).toISOString(),
-    canChange: booking.status !== 'Cancelled' && Date.now() < closesAt,
-    canCancel: booking.status !== 'Cancelled',
-    paymentLink: booking.status !== 'Cancelled' && booking.advance > 0 && env.UPI_ID
-      ? upiLink(env, booking.reference, booking.advance)
-      : '',
-    from, to, nights
-  });
-}
-
-async function rescheduleBooking(request, env) {
-  const cors = corsHeaders(request, env);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400, cors); }
-
-  const reference = clean(body.reference, 40).toUpperCase();
-  const token = clean(body.token, 64);
-  const found = await loadManagedBooking(env, reference, token);
-  if (found.error) return found.error;
-  const { page, booking } = found;
-
-  if (booking.status === 'Cancelled') return json({ error: 'This booking has already been cancelled.' }, 409, cors);
-  if (Date.now() >= changeClosesAt(booking.checkIn, env)) {
-    return json({ error: `Dates can only be changed up to ${cutoffHours(env)} hours before check-in. Please message us on WhatsApp.` }, 409, cors);
-  }
-
-  const checkIn = clean(body.checkIn, 10);
-  const checkOut = clean(body.checkOut, 10);
-  if (!isDate(checkIn) || !isDate(checkOut)) return json({ error: 'Please pick valid dates.' }, 400, cors);
-  if (checkIn < todayIST()) return json({ error: 'Those dates are in the past.' }, 400, cors);
-
-  const nights = nightsBetween(checkIn, checkOut);
-  if (nights < 1) return json({ error: 'Check-out must be after check-in.' }, 400, cors);
-  if (nights > 10) return json({ error: 'Stays are limited to 10 nights. Message us for longer.' }, 400, cors);
-
-  const total = units(env);
-  const stays = await loadStays(env, checkIn, checkOut, booking.pageId);
-  const free = computeNights(stays, checkIn, checkOut, total);
-  for (const night of eachNight(checkIn, checkOut)) {
-    if ((free[night] ?? 0) < booking.tents) {
-      return json({ error: 'One of those nights is full. Please pick another date.' }, 409, cors);
-    }
-  }
-
-  const movedFrom = booking.checkIn;
-  const note = [booking.notes, `Moved ${booking.checkIn} → ${checkIn} by guest on ${todayIST()}. Advance of ₹${booking.advance} carried over.`]
-    .filter(Boolean).join(' · ').slice(0, 1800);
-
-  try {
-    const C = await columns(env);
-    const props = {
-      [C.checkIn]: { date: { start: checkIn } },
-      [C.checkOut]: { date: { start: checkOut } },
-      [C.notes]: { rich_text: [{ text: { content: note } }] },
-      [C.moves]: { number: (booking.moves || 0) + 1 },
-      [C.lastChange]: { date: { start: todayIST() } }
-    };
-    // Keep Total and Balance in step when the new dates change the number of
-    // nights. Events and large-group requests have no per-night price yet.
-    if (booking.pricePerGuest > 0 && booking.advance > 0) {
-      const fiveToTen = Math.max(0, booking.childrenUnder10 - (booking.under5 || 0));
-      const lunchRate = Number(env.LUNCH_PRICE) || 250;
-      const stayTotal = Math.round(
-        (booking.guests * booking.pricePerGuest + fiveToTen * booking.pricePerGuest / 2) * nights
-      );
-      const lunchTotal = (booking.lunches || 0) * lunchRate * (booking.guests + fiveToTen);
-      const newTotal = stayTotal + lunchTotal;
-      props[C.total] = { number: newTotal };
-      props[C.balance] = { number: Math.max(0, newTotal - booking.advance) };
-    }
-    await patchPage(env, page.id, props);
-  } catch (err) {
-    console.error('reschedule failed', err);
-    return json({ error: 'We could not move this booking. Please message us on WhatsApp.' }, 502, cors);
-  }
-
-  return json({
-    ok: true,
-    reference: booking.reference,
-    checkIn, checkOut, nights,
-    previousCheckIn: movedFrom,
-    advance: booking.advance
-  }, 200, cors);
-}
-
-async function cancelBooking(request, env) {
-  const cors = corsHeaders(request, env);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400, cors); }
-
-  const reference = clean(body.reference, 40).toUpperCase();
-  const token = clean(body.token, 64);
-  const found = await loadManagedBooking(env, reference, token);
-  if (found.error) return found.error;
-  const { page, booking } = found;
-
-  if (booking.status === 'Cancelled') {
-    return json({ ok: true, reference: booking.reference, status: 'Cancelled', already: true }, 200, cors);
-  }
-
-  const note = [booking.notes,
-    booking.status === 'Pending payment'
-      ? `Cancelled by guest on ${todayIST()}.`
-      : `Cancelled by guest on ${todayIST()}. Advance of ₹${booking.advance} is not refunded.`]
-    .filter(Boolean).join(' · ').slice(0, 1800);
-
-  try {
-    try { await ensureColumns(env, ['advance', 'total', 'balance', 'price', 'fullyPaid']); }
-    catch (err) { console.error('cancel columns', err); }
-    const C = await columns(env);
-    await patchPage(env, page.id, {
-      [C.status]: { select: { name: 'Cancelled' } },
-      [C.notes]: { rich_text: [{ text: { content: note } }] },
-      // Cancelled bookings carry no money, so they never inflate sales or balances.
-      [C.advance]: { number: 0 },
-      [C.total]: { number: 0 },
-      [C.balance]: { number: 0 },
-      [C.price]: { number: 0 },
-      [C.fullyPaid]: { checkbox: false }
-    });
-  } catch (err) {
-    console.error('cancel failed', err);
-    return json({ error: 'We could not cancel this booking. Please message us on WhatsApp.' }, 502, cors);
-  }
-
-  return json({ ok: true, reference: booking.reference, status: 'Cancelled' }, 200, cors);
-}
-
 
 /* ----------------------------------------------------------------- staff */
 
@@ -2557,10 +2358,7 @@ async function health(env) {
     blocks: ['Payment review', 'Confirmed'],
     owner: !!env.OWNER_TOKEN,
     notify: clean(env.WA_NOTIFY, 20),
-    cutoffHours: cutoffHours(env),
     upi: !!clean(env.UPI_ID, 60),
-    manage: !!(env.MANAGE_SECRET || env.NOTION_TOKEN),
-    siteUrl: env.SITE_URL || 'https://ekaforest.com',
     // If "missing" is not empty, these two tell you which database the Worker
     // actually reached and what its properties are really called.
     database: dbTitle,
