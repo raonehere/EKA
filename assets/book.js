@@ -109,6 +109,8 @@
     payAmount: $('#pay-amount'),
     payApp: $('#pay-app'),
     payAppNote: $('#pay-app-note'),
+    payApps: $('#pay-appsheet'),
+    payAppsClose: $('#pay-appsheet-close'),
     payRef: $('#pay-ref'),
     payNote: $('#pay-note'),
     payPreview: $('#pay-preview'),
@@ -661,21 +663,45 @@
     return (o && o.link) || '';
   }
 
-  /* Generic upi:// links are claimed by every UPI app: iPhones pick one
-     arbitrarily (often WhatsApp Pay). Pin the mobile button to PhonePe. */
-  function phonePeLink(link) {
+  /* Each UPI app on iOS has its own URL scheme; Android can pin a generic
+     upi:// intent to one package. A plain upi:// link is unreliable on iOS,
+     which picks one registered app arbitrarily (often WhatsApp Pay). */
+  var UPI_APPS = {
+    phonepe:   { ios: 'phonepe://pay',   android: 'com.phonepe.app' },
+    googlepay: { ios: 'tez://upi/pay',   android: 'com.google.android.apps.nbu.paisa.user' },
+    paytm:     { ios: 'paytmmp://pay',   android: 'net.one97.paytm' },
+    bhim:      { ios: 'bhim://upi/pay',  android: 'in.org.npci.upiapp' },
+    cred:      { ios: 'credpay://upi/pay', android: 'com.dreamplug.androidapp' },
+    amazonpay: { ios: 'amazonpay://pay', android: 'in.amazon.mShop.android.shopping' }
+  };
+
+  function upiQuery(link) {
     if (!link) return '';
-    var q = '';
-    if (link.indexOf('upi://pay?') === 0) q = link.slice('upi://pay?'.length);
-    else if (link.indexOf('phonepe://pay?') === 0) q = link.slice('phonepe://pay?'.length);
-    else return link;
+    if (link.indexOf('upi://pay?') === 0) return link.slice('upi://pay?'.length);
+    var q = link.indexOf('?');
+    return q >= 0 ? link.slice(q + 1) : '';
+  }
+
+  function appPayLink(appId) {
+    var link = paymentLink();
+    if (!link) return '';
+    var q = upiQuery(link);
+    if (!q) return link;
+    if (appId === 'any') return link;
+    var app = UPI_APPS[appId];
+    if (!app) return link;
     var ua = navigator.userAgent || '';
-    if (/iphone|ipad|ipod/i.test(ua)) return 'phonepe://pay?' + q;
+    if (/iphone|ipad|ipod/i.test(ua)) return app.ios + '?' + q;
     if (/android/i.test(ua)) {
-      var store = encodeURIComponent('https://play.google.com/store/apps/details?id=com.phonepe.app');
-      return 'intent://pay?' + q + '#Intent;scheme=upi;package=com.phonepe.app;S.browser_fallback_url=' + store + ';end';
+      var store = encodeURIComponent('https://play.google.com/store/apps/details?id=' + app.android);
+      return 'intent://pay?' + q + '#Intent;scheme=upi;package=' + app.android +
+        ';S.browser_fallback_url=' + store + ';end';
     }
     return link;
+  }
+
+  function closeAppSheet() {
+    if (el.payApps) el.payApps.hidden = true;
   }
 
   function waHref(message) {
@@ -732,11 +758,9 @@
       if (el.payUpload) el.payUpload.hidden = false;
       el.payAmount.textContent = rupees(advanceDue());
       var link = paymentLink();
-      if (el.payApp) {
-        el.payApp.href = link ? phonePeLink(link) : '#';
-        el.payApp.hidden = DEMO || !link;
-      }
+      if (el.payApp) el.payApp.hidden = DEMO || !link;
       if (el.payAppNote) el.payAppNote.hidden = DEMO || !link;
+      closeAppSheet();
       el.payNote.hidden = false;
       el.payNote.textContent = NOT_HELD;
       el.payWa.hidden = true;
@@ -956,6 +980,32 @@
   });
 
   if (el.payShotSubmit) el.payShotSubmit.addEventListener('click', uploadScreenshot);
+
+  if (el.payApp && el.payApps) {
+    if (!/android/i.test(navigator.userAgent || '')) {
+      var anyOpt = el.payApps.querySelector('[data-upi-app="any"]');
+      if (anyOpt) anyOpt.hidden = true;
+    }
+    el.payApp.addEventListener('click', function () {
+      el.payApps.hidden = false;
+      var first = el.payApps.querySelector('.paynow__appopt:not([hidden])');
+      if (first) try { first.focus(); } catch (e) {}
+    });
+    el.payApps.addEventListener('click', function (e) {
+      if (e.target === el.payApps || e.target.closest('#pay-appsheet-close')) {
+        closeAppSheet();
+        if (el.payApp) try { el.payApp.focus(); } catch (err) {}
+        return;
+      }
+      var opt = e.target.closest('[data-upi-app]');
+      if (!opt) return;
+      var target = appPayLink(opt.dataset.upiApp);
+      if (target) window.location.href = target;
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && el.payApps && !el.payApps.hidden) closeAppSheet();
+    });
+  }
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-next]'), function (b) {
     b.addEventListener('click', goNext);

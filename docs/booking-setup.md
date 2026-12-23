@@ -7,7 +7,7 @@ your Notion token.
 There is **no payment gateway**. The guest pays a fixed advance (₹1,000 for one
 guest, ₹2,000 for two or more) by UPI. The last step shows the advance amount,
 the PhonePe UPI QR (`assets/phonepe-qr.jpg`), a **Pay advance now** button
-(mobile only) that opens PhonePe with the amount filled in, and an inline
+(mobile only) that opens a UPI app chooser with the amount filled in, and an inline
 upload for the payment screenshot; the guest pays and uploads the screenshot so
 you can check the credit and confirm the row in Notion. See
 `docs/upi-payment-block.md` for the QR setup.
@@ -179,8 +179,8 @@ You need the UPI ID your PhonePe merchant QR pays into. The current QR is
 (`UPI_ID` / `UPI_NAME`), not in the repo, and is **not shown** to guests.
 
 The last page shows that QR image, the advance amount (₹1,000 or ₹2,000), and a
-**Pay advance now** button that opens PhonePe with the payee and amount
-pre-filled. Nothing is charged automatically; you verify each payment by
+**Pay advance now** button that opens an app chooser and launches the chosen
+UPI app with the payee and amount pre-filled. Nothing is charged automatically; you verify each payment by
 hand. If the payment account changes, replace the QR image and update `UPI_ID` /
 `UPI_NAME` in the Worker settings together.
 

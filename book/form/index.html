@@ -20,7 +20,7 @@
 <link rel="preload" href="../../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/styles.css">
-<link rel="stylesheet" href="../../assets/book.css?v=30">
+<link rel="stylesheet" href="../../assets/book.css?v=31">
 </head>
 <body>
 
@@ -291,8 +291,8 @@
             <div class="paynow__meta">
               <p class="paynow__label">Advance due now</p>
               <p class="paynow__amount" id="pay-amount"></p>
-              <a class="btn paynow__app" id="pay-app" href="#" hidden>Pay advance now</a>
-              <p class="paynow__appnote" id="pay-app-note">Opens PhonePe with the amount filled in. Or scan the QR with any UPI app.</p>
+              <button class="btn paynow__app" type="button" id="pay-app" aria-haspopup="dialog" aria-controls="pay-appsheet" hidden>Pay advance now</button>
+              <p class="paynow__appnote" id="pay-app-note">Choose your UPI app, or scan the QR with any UPI app.</p>
             </div>
           </div>
 
@@ -312,6 +312,24 @@
           </a>
           <p class="paynow__note" id="pay-note"></p>
           <p class="paynow__preview" id="pay-preview" hidden>Preview only, nothing was saved to Notion.</p>
+
+          <div class="paynow__appsheet" id="pay-appsheet" hidden role="dialog" aria-modal="true" aria-labelledby="pay-appsheet-title">
+            <div class="paynow__appsheet-card">
+              <p class="paynow__appsheet-title" id="pay-appsheet-title">Choose your UPI app</p>
+              <p class="paynow__appsheet-note">Opens the app with the advance amount filled in.</p>
+              <div class="paynow__appsheet-list">
+                <button class="paynow__appopt" type="button" data-upi-app="phonepe">PhonePe</button>
+                <button class="paynow__appopt" type="button" data-upi-app="googlepay">Google Pay</button>
+                <button class="paynow__appopt" type="button" data-upi-app="paytm">Paytm</button>
+                <button class="paynow__appopt" type="button" data-upi-app="bhim">BHIM</button>
+                <button class="paynow__appopt" type="button" data-upi-app="cred">CRED</button>
+                <button class="paynow__appopt" type="button" data-upi-app="amazonpay">Amazon Pay</button>
+                <button class="paynow__appopt paynow__appopt--wide" type="button" data-upi-app="any">Any UPI app</button>
+              </div>
+              <p class="paynow__appsheet-hint">App not listed or didn't open? Scan the QR with any UPI app.</p>
+              <button class="linkbtn paynow__appsheet-close" type="button" id="pay-appsheet-close">Back</button>
+            </div>
+          </div>
         </div>
 
         <p class="summary__help">Questions? <a data-wa-link href="#" target="_blank" rel="noopener">WhatsApp us</a>.</p>
@@ -346,7 +364,7 @@
       <div class="faq__col">
         <details>
           <summary>How does the advance work?</summary>
-          <p>No need to pay while booking. The advance is ₹1,000 for one guest and ₹2,000 for two or more, whatever the group size beyond that. Children under 5 are free and don't count towards it. After you book, the last page shows the advance amount and a PhonePe UPI QR code with a payment button. Scan the QR with PhonePe or any UPI app (or tap the button to open PhonePe), pay the advance, and upload the payment screenshot on that page. We check it and confirm your dates. It comes off your final bill, which you settle at EKA Forest.</p>
+          <p>No need to pay while booking. The advance is ₹1,000 for one guest and ₹2,000 for two or more, whatever the group size beyond that. Children under 5 are free and don't count towards it. After you book, the last page shows the advance amount and a PhonePe UPI QR code with a payment button. Scan the QR with PhonePe or any UPI app (or tap the button to choose your UPI app), pay the advance, and upload the payment screenshot on that page. We check it and confirm your dates. It comes off your final bill, which you settle at EKA Forest.</p>
         </details>
         <details>
           <summary>What if I need to change my dates?</summary>
@@ -418,7 +436,7 @@
 <script src="../../assets/main.js" defer></script>
 <script src="../../assets/lightbox.js" defer></script>
 <script src="../../assets/booking-config.js?v=11"></script>
-<script src="../../assets/book.js?v=30" defer></script>
+<script src="../../assets/book.js?v=31" defer></script>
 <script src="../../assets/cms.js" defer></script>
 <script data-goatcounter="https://ekaforest.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
