@@ -22,7 +22,7 @@ details → **advance (₹1,000 one guest, ₹2,000 two or more)** → confirmat
 The form is split into four steps: guests and dates, your details, ID proof,
 then review. No payment is taken while booking; the last page shows the payment
 summary (advance due), the PhonePe UPI QR, a **Pay advance now** button (mobile
-only) that opens the guest's UPI app with the amount filled in, and an inline
+only) that opens PhonePe with the amount filled in, and an inline
 form to upload the payment screenshot. See `docs/upi-payment-block.md` for details.
 
 - Availability and bookings live in a **Notion** database.

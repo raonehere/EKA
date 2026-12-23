@@ -2,7 +2,7 @@
 
 The last page of the booking form shows the advance amount with a PhonePe UPI
 QR code. Under the QR it shows the payee name **VIPIN E K**, and on mobile a
-**Pay advance now** button opens the guest's UPI app with the amount filled in.
+**Pay advance now** button opens PhonePe with the amount filled in (Android is pinned to the PhonePe app; iOS uses `phonepe://`), so generic `upi://` links cannot land in WhatsApp Pay.
 The guest pays and uploads the payment screenshot (or PDF) right on that page.
 
 There is no payment gateway. You verify each payment by hand and set the row to
@@ -19,9 +19,9 @@ There is no payment gateway. You verify each payment by hand and set the row to
 
 - The advance due (₹1,000 for one guest, ₹2,000 for two or more).
 - The PhonePe QR image (`assets/phonepe-qr.jpg`), with **VIPIN E K** under it.
-- On mobile only, a **Pay advance now** button that opens the guest's UPI app
-  with the payee and amount pre-filled. On desktop the button is hidden because
-  the guest scans the QR instead.
+- On mobile only, a **Pay advance now** button that opens PhonePe with the
+  payee and amount pre-filled. On desktop the button is hidden because the guest
+  scans the QR instead. The QR still works with any UPI app.
 - On mobile, the confirmation is a single full-screen card with the QR, advance
   amount, **Pay advance now** button and upload form all visible together. Page
   scrolling is locked so everything fits on one screen.

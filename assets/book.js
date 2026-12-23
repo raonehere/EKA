@@ -661,6 +661,23 @@
     return (o && o.link) || '';
   }
 
+  /* Generic upi:// links are claimed by every UPI app: iPhones pick one
+     arbitrarily (often WhatsApp Pay). Pin the mobile button to PhonePe. */
+  function phonePeLink(link) {
+    if (!link) return '';
+    var q = '';
+    if (link.indexOf('upi://pay?') === 0) q = link.slice('upi://pay?'.length);
+    else if (link.indexOf('phonepe://pay?') === 0) q = link.slice('phonepe://pay?'.length);
+    else return link;
+    var ua = navigator.userAgent || '';
+    if (/iphone|ipad|ipod/i.test(ua)) return 'phonepe://pay?' + q;
+    if (/android/i.test(ua)) {
+      var store = encodeURIComponent('https://play.google.com/store/apps/details?id=com.phonepe.app');
+      return 'intent://pay?' + q + '#Intent;scheme=upi;package=com.phonepe.app;S.browser_fallback_url=' + store + ';end';
+    }
+    return link;
+  }
+
   function waHref(message) {
     return WA ? 'https://wa.me/' + WA + '?text=' + encodeURIComponent(message) : '#';
   }
@@ -716,7 +733,7 @@
       el.payAmount.textContent = rupees(advanceDue());
       var link = paymentLink();
       if (el.payApp) {
-        el.payApp.href = link || '#';
+        el.payApp.href = link ? phonePeLink(link) : '#';
         el.payApp.hidden = DEMO || !link;
       }
       if (el.payAppNote) el.payAppNote.hidden = DEMO || !link;
