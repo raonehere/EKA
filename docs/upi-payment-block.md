@@ -2,7 +2,7 @@
 
 The last page of the booking form shows the advance amount with a PhonePe UPI
 QR code. Under the QR it shows the payee name **VIPIN E K**, and on mobile a
-**Pay advance now** button opens a small app chooser: PhonePe, Google Pay, Paytm, BHIM, CRED or Amazon Pay. Android pins each choice to that app's package (plus "Any UPI app" for the system chooser); iOS uses each app's own URL scheme, because generic `upi://` links cannot pick an app there and may land in WhatsApp Pay.
+**Pay advance now** button opens a small app chooser: PhonePe, Google Pay or Paytm. Android pins each choice to that app's package; iOS uses each app's own URL scheme, because generic `upi://` links cannot pick an app there and may land in WhatsApp Pay.
 The guest pays and uploads the payment screenshot (or PDF) right on that page.
 
 There is no payment gateway. You verify each payment by hand and set the row to

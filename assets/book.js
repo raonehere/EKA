@@ -667,12 +667,9 @@
      upi:// intent to one package. A plain upi:// link is unreliable on iOS,
      which picks one registered app arbitrarily (often WhatsApp Pay). */
   var UPI_APPS = {
-    phonepe:   { ios: 'phonepe://pay',   android: 'com.phonepe.app' },
-    googlepay: { ios: 'tez://upi/pay',   android: 'com.google.android.apps.nbu.paisa.user' },
-    paytm:     { ios: 'paytmmp://pay',   android: 'net.one97.paytm' },
-    bhim:      { ios: 'bhim://upi/pay',  android: 'in.org.npci.upiapp' },
-    cred:      { ios: 'credpay://upi/pay', android: 'com.dreamplug.androidapp' },
-    amazonpay: { ios: 'amazonpay://pay', android: 'in.amazon.mShop.android.shopping' }
+    phonepe:   { ios: 'phonepe://pay', android: 'com.phonepe.app' },
+    googlepay: { ios: 'tez://upi/pay', android: 'com.google.android.apps.nbu.paisa.user' },
+    paytm:     { ios: 'paytmmp://pay', android: 'net.one97.paytm' }
   };
 
   function upiQuery(link) {
@@ -687,7 +684,6 @@
     if (!link) return '';
     var q = upiQuery(link);
     if (!q) return link;
-    if (appId === 'any') return link;
     var app = UPI_APPS[appId];
     if (!app) return link;
     var ua = navigator.userAgent || '';
@@ -982,10 +978,6 @@
   if (el.payShotSubmit) el.payShotSubmit.addEventListener('click', uploadScreenshot);
 
   if (el.payApp && el.payApps) {
-    if (!/android/i.test(navigator.userAgent || '')) {
-      var anyOpt = el.payApps.querySelector('[data-upi-app="any"]');
-      if (anyOpt) anyOpt.hidden = true;
-    }
     el.payApp.addEventListener('click', function () {
       el.payApps.hidden = false;
       var first = el.payApps.querySelector('.paynow__appopt:not([hidden])');
