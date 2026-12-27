@@ -82,8 +82,6 @@
     sumNights: $('#sum-nights'),
     sumGuests: $('#sum-guests'),
     sumTents: $('#sum-tents'),
-    sumTotal: $('#sum-total'),
-    sumBalance: $('#sum-balance'),
     advanceDue: $('#advance-due'),
     visitRadios: document.querySelectorAll('input[name="visitType"]'),
     visitNote: $('#visit-note'),
@@ -416,36 +414,9 @@
     el.sumTents.textContent = (hasRange || state.start)
       ? (isLarge() ? 'On WhatsApp' : plural(tentsNeeded(), 'A-frame tent'))
       : '';
-    el.sumBalance.parentElement.hidden = false;
 
-    var chosen = !!state.visitType;
-    var regular = state.visitType === 'regular';
-
-    if (!chosen) {
-      el.sumTotal.textContent = hasRange ? 'Next step' : '';
-      el.sumBalance.textContent = hasRange ? 'Next step' : '';
-      el.advanceDue.textContent = hasRange ? rupees(advanceDue()) : '–';
-    } else if (hasRange && n >= 1 && isLarge()) {
-      el.sumTotal.textContent = 'On WhatsApp';
-      el.sumBalance.textContent = 'On WhatsApp';
-      el.advanceDue.textContent = '–';
-    } else if (hasRange && n >= 1) {
-      var p = priceFor(n);
-      if (regular) {
-        el.sumTotal.textContent = rupees(p.total);
-        el.sumBalance.textContent = rupees(p.balance);
-        el.advanceDue.textContent = rupees(p.advance);
-      } else {
-        el.sumTotal.textContent = 'On WhatsApp';
-        el.sumBalance.textContent = 'On WhatsApp';
-        el.advanceDue.textContent = rupees(advanceDue());
-      }
-    } else {
-      el.sumTotal.textContent = '';
-      el.sumBalance.textContent = '';
-      el.advanceDue.textContent = '–';
-    }
-
+    // Prices are dynamic; the total and balance are sent on WhatsApp.
+    el.advanceDue.textContent = (hasRange && !isLarge()) ? rupees(advanceDue()) : '–';
   }
 
   function setDate(node, value) {
@@ -749,7 +720,7 @@
       el.paynowTitle.textContent = 'Pay the advance by UPI';
       el.paynowLead.textContent = state.visitType === 'event'
         ? "Your booking is saved. Pay the advance by UPI, then upload your payment screenshot here. We'll confirm your dates, the total for your group and the balance on WhatsApp."
-        : 'Your booking is saved. Pay the advance by UPI, then upload your payment screenshot here. We check it and confirm your dates.';
+        : "Your booking is saved. Pay the advance by UPI, then upload your payment screenshot here. We'll confirm your dates and send your total and balance on WhatsApp.";
       if (el.paynowGrid) el.paynowGrid.hidden = false;
       if (el.payUpload) el.payUpload.hidden = false;
       el.payAmount.textContent = rupees(advanceDue());

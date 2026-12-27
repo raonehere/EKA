@@ -23,8 +23,9 @@ Everything below is one-time setup. Budget about half an hour.
 
 The guest sees four short steps: **who's coming**, **dates**, **details**
 (name, WhatsApp number, stay type and an ID proof), then **review and reserve**.
-The review shows the dates, nights, guests, tents, total, balance and the advance
-due. There is no lunch option in the page.
+The review shows the dates, nights, guests, tents and the advance due. Total and
+balance are deliberately not shown because pricing is dynamic; they are sent on
+WhatsApp. There is no lunch option in the page.
 
 ---
 
@@ -560,7 +561,7 @@ shows the same account, and nothing is saved, useful for review.
 
 1. Calendar shows the current month with today outlined, past dates disabled.
 2. Pick a range, add your details, then continue to Review; the summary shows
-   nights, guests, tents, total, balance and the advance.
+   nights, guests, tents and the advance, with no total or balance.
 3. Three paying guests → **two tents**. A solo guest → one whole tent.
 4. Submit with an empty name / bad phone / no stay type / no ID → inline errors.
 5. Submit properly → the last page shows the payment summary inline (reference,

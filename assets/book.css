@@ -244,6 +244,10 @@
 .summary__list dt{font-size:14px;color:var(--text)}
 .summary__list dd{margin:0;font-size:14px;font-weight:500;color:var(--brown)}
 
+.summary__quote{
+  margin:-4px 0 16px;font-size:12.5px;line-height:19px;color:var(--text);opacity:.78;
+}
+
 .summary__pay{margin-bottom:18px}
 .summary__amount{
   display:flex;align-items:baseline;justify-content:space-between;gap:12px;
