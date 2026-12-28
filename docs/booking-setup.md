@@ -379,10 +379,14 @@ insights** has two views:
 - **Promised** — confirmed bookings that are not ticked yet. It shows the
   agreed total, the advance already paid, and the **still to collect** figure.
 
-**Received** (sales) is the fully paid totals plus advances on unpaid bookings;
-that is the money counted in **Net** (received minus running expenses).
-Promised money is owed, not in hand. Unconfirmed bookings (`Payment review`,
-`Pending payment`) are counted in neither.
+**Sales** and **Net** use the sales figure from the **Eka Dashboard HTML**
+(returned with the expenses data). If the dashboard has no sales figure for the
+month, Notion received is used. A single line above the sales tabs still shows
+the Notion view: **received** (fully paid totals plus advances on unpaid
+bookings) and **promised** (what those other confirmed bookings still owe).
+**Net** is sales minus running expenses. Promised money is owed, not in hand.
+Unconfirmed bookings (`Payment review`, `Pending payment`) are counted in
+neither.
 
 ### Staff & wages
 

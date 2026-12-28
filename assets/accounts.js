@@ -2,14 +2,16 @@
    EKA Forest, monthly accounts (owner only)
 
    Period     : a month and year, picked in the Month box. The whole month is used.
-   Sales      : two views. Paid = bookings ticked "Fully paid", at the agreed
-                total (the advance is inside it), plus the advance already paid
-                on bookings not fully paid. Promised = those other confirmed
-                bookings, less any advance already paid.
-   Net        : received minus running expenses.
-   Expenses   : from the expenses data (/owner/expenses?month=YYYY-MM). Shows
-                running expenses, assets, salaries and wages, and food
-                and groceries. Sales in that data are ignored.
+   Sales      : money totals and Net use the sales figure from the Eka Dashboard
+                HTML (/owner/expenses?month=YYYY-MM), falling back to Notion
+                received when the dashboard has no figure for the month.
+                One line still shows the Notion view: received (fully paid
+                totals plus advances) and promised (what other confirmed
+                bookings still owe). Sales details keep the Paid/Promised tabs.
+   Net        : HTML sales minus running expenses.
+   Expenses   : from the Eka Dashboard HTML (/owner/expenses?month=YYYY-MM).
+                Shows running expenses, assets, salaries and wages, and food
+                and groceries.
    PDFs       : the browser print window, choose "Save as PDF".
    Live mode  : reads /owner/month and /owner/expenses from the Worker.
    Preview    : cfg.apiBase is empty, so sample numbers are shown.
@@ -37,6 +39,7 @@
     month: $('#acc-month'), refresh: $('#acc-refresh'), share: $('#acc-share'),
     kSales: $('#k-sales'), kPromised: $('#k-promised'), kExp: $('#k-exp'), kNet: $('#k-net'),
     salesPaid: $('#sales-paid'), salesPromised: $('#sales-promised'), salesNote: $('#sales-note'),
+    salesNotion: $('#sales-notion'),
     paidCount: $('#paid-count'), paidGuests: $('#paid-guests'), paidAdvance: $('#paid-advance'), paidTotal: $('#paid-total'),
     promisedCount: $('#promised-count'), promisedGuests: $('#promised-guests'),
     promisedAgreed: $('#promised-agreed'), promisedAdvance: $('#promised-advance'),
@@ -162,6 +165,15 @@
   function promisedAgreed() { return agreedOf(promisedRows()); }
   function promisedAdvance() { return advanceOf(promisedRows()); }
   function promisedToCollect() { return sumBy(promisedRows(), toCollectOf); }
+  /* Sales for the accounts totals and Net come from the Eka Dashboard HTML.
+     Notion is used only when the dashboard has no sales figure for the month. */
+  function htmlSales() {
+    return state.sheet && typeof state.sheet.sales === 'number' ? state.sheet.sales : null;
+  }
+  function salesTotal() {
+    var fromHtml = htmlSales();
+    return fromHtml === null ? receivedTotal() : fromHtml;
+  }
 
   function statsFor(rows) {
     return {
@@ -176,19 +188,19 @@
     if (!el.monthlySummary) return;
     var paid = paidRows();
     var promised = promisedRows();
-    var received = receivedTotal();
+    var sales = salesTotal();
     var toCollect = promisedToCollect();
     var expenses = state.sheet ? state.sheet.total : null;
-    var net = state.sheet ? received - state.sheet.netCosts : null;
+    var net = state.sheet ? sales - state.sheet.netCosts : null;
     var cards = [
       { label: 'Confirmed bookings', value: String(paid.length + promised.length), note: 'checking in this month' },
       { label: 'Guests', value: String(countGuests(paid.concat(promised))), note: 'adults + children' },
       { label: 'Paid bookings', value: String(paid.length), note: 'ticked fully paid' },
       { label: 'Promised bookings', value: String(promised.length), note: 'not fully paid yet' },
-      { label: 'Received', value: rupees(received), note: 'paid totals + advances', money: true },
-      { label: 'Still to collect', value: rupees(toCollect), note: 'promised minus advances', money: true },
-      { label: 'Expenses', value: expenses === null ? '—' : rupees(expenses), note: 'from expenses data', money: true },
-      { label: 'Net', value: net === null ? '—' : rupees(net), note: 'received minus running costs', money: true }
+      { label: 'Sales', value: rupees(sales), note: 'from the Eka Dashboard (HTML)', money: true },
+      { label: 'Still to collect', value: rupees(toCollect), note: 'from Notion, promised minus advances', money: true },
+      { label: 'Expenses', value: expenses === null ? '—' : rupees(expenses), note: 'from the Eka Dashboard', money: true },
+      { label: 'Net', value: net === null ? '—' : rupees(net), note: 'sales minus running costs', money: true }
     ];
     el.monthlySummary.innerHTML = cards.map(function (c) {
       return '<div class="acc__stat' + (c.money ? ' acc__stat--money' : '') + '">' +
@@ -276,7 +288,7 @@
 
   function demoSheet() {
     return {
-      month: state.month, runningExpenses: 37156, netCosts: 126594, salaries: 53900, assets: 10797, food: 35538,
+      month: state.month, sales: 24000, runningExpenses: 37156, netCosts: 126594, salaries: 53900, assets: 10797, food: 35538,
       total: 172929, upToDate: true, note: ''
     };
   }
@@ -393,6 +405,11 @@
     var waiting = waitingRows();
     var zeroAmount = confirmedRows().filter(function (b) { return netOf(b) === 0; }).length;
 
+    if (el.salesNotion) {
+      el.salesNotion.textContent = 'Sales from Notion: received ' + rupees(receivedTotal()) +
+        ' · promised ' + rupees(promisedToCollect()) + '.';
+    }
+
     el.paidCount.textContent = String(paid.length);
     el.paidGuests.textContent = String(countGuests(paid));
     el.paidAdvance.textContent = rupees(promisedAdvance());
@@ -412,10 +429,6 @@
     if (zeroAmount) {
       notes.push(zeroAmount + (zeroAmount === 1 ? ' confirmed booking has' : ' confirmed bookings have') +
         ' no amount entered yet, so it adds nothing to either total.');
-    }
-    if (!paid.length && state.sheet && typeof state.sheet.sales === 'number' && state.sheet.sales > 0) {
-      notes.push('The expenses data lists ' + rupees(state.sheet.sales) +
-        ' of sales for this month, but no booking is ticked fully paid.');
     }
     el.salesNote.textContent = notes.join(' ');
     el.salesNote.hidden = !notes.length;
@@ -451,12 +464,12 @@
   }
 
   function renderTotals() {
-    var received = receivedTotal();
+    var sales = salesTotal();
     var running = state.sheet ? state.sheet.netCosts : 0;
-    el.kSales.textContent = rupees(received);
+    el.kSales.textContent = rupees(sales);
     el.kPromised.textContent = rupees(promisedToCollect());
     el.kExp.textContent = state.sheet ? rupees(state.sheet.total) : '—';
-    el.kNet.textContent = state.sheet ? rupees(received - running) : '—';
+    el.kNet.textContent = state.sheet ? rupees(sales - running) : '—';
     renderSummary();
   }
 
@@ -492,17 +505,20 @@
     var paid = paidRows();
     var promised = promisedRows();
     return header('Sales report', periodSub()) +
-      '<h2>Received</h2><table><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>' +
+      '<h2>Sales</h2><table><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>' +
+      '<tr><td>Sales for the month</td><td class="r">' + rupees(salesTotal()) + '</td></tr>' +
+      '</tbody></table>' +
+      '<h2>Received (Notion)</h2><table><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>' +
       '<tr><td>Bookings fully paid</td><td class="r">' + paid.length + '</td></tr>' +
       '<tr><td>Guests</td><td class="r">' + countGuests(paid) + '</td></tr>' +
       '<tr><td>Advance received on unpaid bookings</td><td class="r">' + rupees(promisedAdvance()) + '</td></tr>' +
       '</tbody><tfoot><tr><td>Money received</td><td class="r">' + rupees(receivedTotal()) + '</td></tr></tfoot></table>' +
-      '<h2>Promised</h2><table><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>' +
+      '<h2>Promised (Notion)</h2><table><thead><tr><th>Item</th><th class="r">Amount</th></tr></thead><tbody>' +
       '<tr><td>Bookings not fully paid yet</td><td class="r">' + promised.length + '</td></tr>' +
       '<tr><td>Agreed total</td><td class="r">' + rupees(promisedAgreed()) + '</td></tr>' +
       '<tr><td>Advance already received</td><td class="r">' + rupees(promisedAdvance()) + '</td></tr>' +
       '</tbody><tfoot><tr><td>Still to collect</td><td class="r">' + rupees(promisedToCollect()) + '</td></tr></tfoot></table>' +
-      '<p class="foot">Received counts fully paid bookings at their agreed total, plus the advance already paid on bookings not yet fully paid. The advance inside a fully paid total is not added twice. Promised counts the rest of those bookings, less the advance.</p>';
+      '<p class="foot">Sales for the month comes from the Eka Dashboard HTML. The Notion line shows received (fully paid bookings at their agreed total, plus the advance already paid on bookings not yet fully paid) and promised (the rest of those bookings, less the advance). The advance inside a fully paid total is not added twice.</p>';
   }
 
   function expenseSummaryTable(s) {
@@ -522,16 +538,16 @@
   }
 
   function fullDoc() {
-    var received = receivedTotal();
+    var sales = salesTotal();
     var s = state.sheet;
     var running = s ? s.netCosts : 0;
-    var summary = '<div class="sum"><div><span>Received (paid totals + advances)</span><span>' + rupees(received) + '</span></div>' +
-      '<div><span>Promised, still to collect</span><span>' + rupees(promisedToCollect()) + '</span></div>' +
+    var summary = '<div class="sum"><div><span>Sales (from the Eka Dashboard HTML)</span><span>' + rupees(sales) + '</span></div>' +
+      '<div><span>Sales from Notion (received / promised)</span><span>' + rupees(receivedTotal()) + ' / ' + rupees(promisedToCollect()) + '</span></div>' +
       '<div><span>Running expenses</span><span>− ' + rupees(s ? s.runningExpenses : 0) + '</span></div>' +
       '<div><span>Salaries and wages</span><span>− ' + rupees(s ? s.salaries : 0) + '</span></div>' +
       '<div><span>Food and groceries (shown, not deducted in net)</span><span>' + rupees(s ? s.food || 0 : 0) + '</span></div>' +
       '<div><span>Assets (shown, not deducted in net)</span><span>' + rupees(s ? s.assets : 0) + '</span></div>' +
-      '<div class="grand"><span>Net for the month</span><span>' + rupees(received - running) + '</span></div></div>';
+      '<div class="grand"><span>Net for the month</span><span>' + rupees(sales - running) + '</span></div></div>';
     return header('Monthly statement', periodSub()) +
       '<h2>Summary</h2>' + summary +
       '<h2>Expenses</h2>' + expenseSummaryTable(s);
@@ -557,14 +573,14 @@
 
   /* Opens WhatsApp with a short summary. WhatsApp asks which chat or group to send it to. */
   el.share.addEventListener('click', function () {
-    var received = receivedTotal();
+    var sales = salesTotal();
     var s = state.sheet;
     var lines = [
       'EKA Forest, ' + monthTitle(state.month),
-      'Received: ' + rupees(received),
-      'Promised to collect: ' + rupees(promisedToCollect()),
+      'Sales: ' + rupees(sales),
+      'Sales from Notion, received: ' + rupees(receivedTotal()) + ', promised: ' + rupees(promisedToCollect()),
       'Expenses: ' + (s ? rupees(s.total) : 'not available'),
-      'Net: ' + (s ? rupees(received - s.netCosts) : 'not available')
+      'Net: ' + (s ? rupees(sales - s.netCosts) : 'not available')
     ];
     window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank', 'noopener');
   });

@@ -1770,9 +1770,10 @@ function foodFromEntries(data, month) {
   return sum;
 }
 
-/** Reads the monthly expense figures from the accounts dashboard HTML (or the
- *  older JSON feed). Sales in the file are ignored: sales come from the
- *  bookings. The dashboard holds its data in window.EKA_EMBED.monthly. */
+/** Reads the monthly sales and expense figures from the accounts dashboard HTML
+ *  (or the older JSON feed). The accounts page uses the HTML sales figure for
+ *  its totals and Net, and keeps the Notion received/promised figures as a
+ *  one-line reference. The dashboard holds its data in window.EKA_EMBED.monthly. */
 async function ownerExpenses(request, env) {
   if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
   const url = clean(env.ACCOUNTS_DASHBOARD_URL, 500) || clean(env.EXPENSES_CSV_URL, 500);
@@ -1814,19 +1815,23 @@ async function ownerExpenses(request, env) {
     /* Expenses may be stored as negatives (display signs), so use the size. */
     return hit ? Math.abs(numOf(rec[hit]) ?? 0) : null;
   };
-  /* running_expenses is the other running costs only, without salaries. Sales
-     and net in the file are ignored. */
+  /* running_expenses is the other running costs only, without salaries.
+     Net in the file is ignored: the accounts page works it out from sales. */
   const running = fig('otherexpenses') ?? fig('runningexpenses');
   const salaries = fig('salarieswages') ?? fig('salariesandwages') ?? fig('salaries');
   const assets = fig('assets');
   /* Food and groceries is its own line, separate from running expenses. */
   const food = fig('foodgroceries') ?? fig('foodandgroceries') ?? fig('food') ?? foodFromEntries(data, month);
 
+  /* Sales keeps its sign as written in the dashboard (expenses use abs). */
+  const salesKey = rec && Object.keys(rec).find(k => keyOf(k) === 'sales');
+  const salesRaw = salesKey ? rec[salesKey] : null;
+  const salesVal = salesRaw === null || salesRaw === undefined || salesRaw === '' ? null : numOf(salesRaw);
   const complete = running !== null;
   const r0 = v => Math.round(v || 0);
   return json({
     month,
-    sales: fig('sales') === null ? null : r0(fig('sales')),
+    sales: salesVal === null ? null : r0(salesVal),
     runningExpenses: r0(running),
     netCosts: r0((running || 0) + (salaries || 0) + (food || 0)),
     salaries: r0(salaries),
