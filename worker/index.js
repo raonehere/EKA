@@ -1770,11 +1770,12 @@ function foodFromEntries(data, month) {
   return sum;
 }
 
-/** Reads one month's expense figures from the expenses data (JSON). Sales in the
- *  file are ignored: sales come from the bookings. */
+/** Reads the monthly expense figures from the accounts dashboard HTML (or the
+ *  older JSON feed). Sales in the file are ignored: sales come from the
+ *  bookings. The dashboard holds its data in window.EKA_EMBED.monthly. */
 async function ownerExpenses(request, env) {
   if (!ownerOk(request, env)) return json({ error: 'Not found' }, 404);
-  const url = clean(env.EXPENSES_CSV_URL, 500);
+  const url = clean(env.ACCOUNTS_DASHBOARD_URL, 500) || clean(env.EXPENSES_CSV_URL, 500);
   if (!url) return json({ error: 'The expenses data is not connected yet.' }, 503);
 
   const month = clean(new URL(request.url).searchParams.get('month'), 7);
@@ -1787,8 +1788,18 @@ async function ownerExpenses(request, env) {
       const res = await fetch(directLink(url), { redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (EKA Forest owner accounts)', accept: 'application/json,*/*' } });
       if (!res.ok) throw new Error('expenses link answered ' + res.status);
       const text = await res.text();
-      if (/^\s*<!doctype html|^\s*<html/i.test(text)) throw new Error('expenses link returned a web page, not the JSON file (check the sharing settings)');
-      EXPENSES = { url, at: now, data: JSON.parse(text) };
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // Eka Dashboard.html is a single HTML file with the figures embedded.
+        const m = text.match(/window\.EKA_EMBED\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/);
+        if (!m) throw new Error('expenses link returned a web page without the accounts data (check the sharing settings)');
+        const embed = JSON.parse(m[1]);
+        if (!Array.isArray(embed.monthly)) throw new Error('the accounts dashboard has no monthly figures');
+        data = { monthly: embed.monthly, generated: embed.generated || '' };
+      }
+      EXPENSES = { url, at: now, data };
     }
     data = EXPENSES.data;
   } catch (err) {

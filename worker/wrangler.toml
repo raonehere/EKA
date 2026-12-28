@@ -12,6 +12,11 @@ LUNCH_PRICE = "250"
 ADVANCE_SINGLE = "1000"
 ADVANCE_GROUP = "2000"
 
+# The Eka Dashboard.html file in Google Drive. It is shared as "Anyone with the
+# link -> Viewer" and rewritten in place with the latest books. The Worker reads
+# window.EKA_EMBED.monthly from it for the expenses on the accounts page.
+ACCOUNTS_DASHBOARD_URL = "https://drive.google.com/file/d/1aiSunfsLkWOzjv1jMdttf0vcX698BcP4/view"
+
 # The UPI ID that receives the advance is not committed to this repo.
 # Set UPI_ID and UPI_NAME in Cloudflare dashboard → Worker → Settings →
 # Variables and Secrets. Bookings are refused while UPI_ID is empty.

@@ -10,8 +10,9 @@ UPI_NAME=EKA Forest
 
 # Required for /owner/. Your dashboard password.
 OWNER_TOKEN=change-me-to-something-long-and-random
-# Expenses sheet, as a CSV export link. Keep it secret (use `wrangler secret put EXPENSES_CSV_URL`):
-# EXPENSES_CSV_URL=https://docs.google.com/spreadsheets/d/<sheet-id>/export?format=csv
+# Optional fallback expenses JSON. The Worker prefers ACCOUNTS_DASHBOARD_URL
+# from wrangler.toml (the shared Eka Dashboard.html in Google Drive).
+# EXPENSES_CSV_URL=https://example.com/expenses.json
 
 # Optional. The dashboard's Send button opens WhatsApp's chat picker, where you
 # choose the team group, so no number is needed here.
