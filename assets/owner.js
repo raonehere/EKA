@@ -23,7 +23,7 @@
     kpiOut: $('#kpi-out'), kpiOutNote: $('#kpi-out-note'),
     kpiConfirmed: $('#kpi-confirmed'), kpiReview: $('#kpi-review'), kpiReviewNote: $('#kpi-review-note'),
     insights: $('#insights'), insightsNote: $('#insights-note'),
-    availDate: $('#avail-date'), availValue: $('#avail-value'), availSub: $('#avail-sub'), availPeople: $('#avail-people'),
+    availDate: $('#avail-date'), availValue: $('#avail-value'), availSub: $('#avail-sub'),
     arrivals: $('#arrivals'), departures: $('#departures'),
     digest: $('#digest'), digestCopy: $('#digest-copy'), digestSend: $('#digest-send'), digestNote: $('#digest-note'),
     rows: $('#rows'), upcomingNote: $('#upcoming-note'), filter: $('#filter-status'), week: $('#filter-week'),
@@ -1033,7 +1033,6 @@
       .catch(function () {
         el.availValue.textContent = '—';
         el.availSub.textContent = 'Could not read availability. Refresh to try again.';
-        el.availPeople.innerHTML = '';
       });
   }
 
@@ -1046,40 +1045,6 @@
     el.availSub.textContent = a.tents + (a.tents === 1 ? ' tent' : ' tents') + ' booked · ' +
       a.guests + (a.guests === 1 ? ' person' : ' people') +
       (offSale ? ' · ' + offSale + (offSale === 1 ? ' tent' : ' tents') + ' off sale' : '');
-
-    var list = el.availPeople;
-    list.innerHTML = '';
-    if (!a.bookings || !a.bookings.length) {
-      var empty = document.createElement('li');
-      empty.className = 'people__empty';
-      empty.textContent = 'Nobody staying that night.';
-      list.appendChild(empty);
-    }
-    (a.bookings || []).forEach(function (b) {
-      var item = document.createElement('li');
-      item.className = 'person';
-      var link = waLink(b.phone, 'Hi ' + (b.name || '') + ', this is EKA Forest.');
-      item.innerHTML =
-        '<span class="person__name">' + escapeHTML(b.name || '') + '</span>' +
-        '<span class="person__meta">' + b.guests + (b.guests === 1 ? ' person' : ' people') +
-        (b.children ? ' + ' + b.children + ' children' : '') +
-        ' · ' + b.tents + ' tent' + (b.tents === 1 ? '' : 's') +
-        ' · ' + escapeHTML(b.reference) + '</span>' +
-        (link ? '<a class="person__wa" href="' + link + '" target="_blank" rel="noopener">WhatsApp</a>' : '');
-      list.appendChild(item);
-    });
-    blocks.forEach(function (b) {
-      var item = document.createElement('li');
-      item.className = 'person person--block';
-      var link = waLink(b.phone, 'Hi, this is EKA Forest.');
-      item.innerHTML =
-        '<span class="person__name">Off sale</span>' +
-        '<span class="person__meta">' + b.tents + ' tent' + (b.tents === 1 ? '' : 's') + ' held' +
-        (b.phone ? ' · ' + escapeHTML(b.phone) : '') +
-        (b.notes ? ' · ' + escapeHTML(b.notes) : '') + '</span>' +
-        (link ? '<a class="person__wa" href="' + link + '" target="_blank" rel="noopener">WhatsApp</a>' : '');
-      list.appendChild(item);
-    });
   }
 
   if (el.availDate) el.availDate.addEventListener('change', function () {
