@@ -59,6 +59,7 @@
 .panel__note{margin:0;font-size:12px;line-height:18px;opacity:.66}
 .panel__label{margin:0 0 8px;font:400 10px/1.4 var(--f-head);letter-spacing:.16em;text-transform:uppercase;opacity:.62}
 .panel__text{margin:0 0 10px;font-size:13.5px;line-height:21px}
+.filters{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin:14px 0}
 .twocol{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 
 /* ---------------- availability ---------------- */

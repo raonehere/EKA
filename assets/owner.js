@@ -26,7 +26,7 @@
     availDate: $('#avail-date'), availValue: $('#avail-value'), availSub: $('#avail-sub'), availPeople: $('#avail-people'),
     arrivals: $('#arrivals'), departures: $('#departures'),
     digest: $('#digest'), digestCopy: $('#digest-copy'), digestSend: $('#digest-send'), digestNote: $('#digest-note'),
-    rows: $('#rows'), upcomingNote: $('#upcoming-note'), filter: $('#filter-status'),
+    rows: $('#rows'), upcomingNote: $('#upcoming-note'), filter: $('#filter-status'), week: $('#filter-week'),
     sumBookings: $('#sum-bookings'), sumGuests: $('#sum-guests'), sumTents: $('#sum-tents'),
     sumAdvance: $('#sum-advance'), sumTotal: $('#sum-total'), sumBalance: $('#sum-balance'),
     sumPaid: $('#sum-paid'),
@@ -38,7 +38,7 @@
     blockSubmit: $('#block-submit'), blockMsg: $('#block-msg')
   };
 
-  var state = { key: '', data: null, digest: null, busy: false, selected: {} };
+  var state = { key: '', data: null, digest: null, busy: false, selected: {}, week: '' };
 
   /* ---------------- helpers ---------------------------------------------- */
   function rupees(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
@@ -322,8 +322,9 @@
 
   function visibleRows() {
     var v = el.filter ? el.filter.value : '';
+    var w = state.week;
     return ((state.data && state.data.upcoming) || []).filter(function (b) {
-      return b.status !== 'Cancelled' && (!v || b.status === v);
+      return b.status !== 'Cancelled' && (!v || b.status === v) && (!w || weekStartOf(b.checkIn) === w);
     });
   }
 
@@ -391,15 +392,37 @@
     return parts.join(' · ');
   }
 
+  function weekOptionLabel(start, today) {
+    var name = weekName(start, today);
+    return (name ? name + ' · ' : '') + weekRange(start);
+  }
+
+  function paintWeekOptions(rows, today) {
+    if (!el.week) return;
+    var starts = {};
+    if (today) starts[weekStartOf(today)] = true;
+    (rows || []).forEach(function (b) { starts[weekStartOf(b.checkIn)] = true; });
+    var keys = Object.keys(starts).sort();
+    var current = today ? weekStartOf(today) : (keys[0] || '');
+    if (!state.week || !starts[state.week]) state.week = current;
+    el.week.innerHTML = keys.map(function (key) {
+      return '<option value="' + escapeHTML(key) + '">' + escapeHTML(weekOptionLabel(key, today)) + '</option>';
+    }).join('');
+    el.week.value = state.week;
+  }
+
   function paintRows(all) {
+    if (state.data) paintWeekOptions(all, state.data.today);
     var v = el.filter ? el.filter.value : '';
-    var rows = all.filter(function (b) { return !v || b.status === v; });
+    var rows = all.filter(function (b) {
+      return (!v || b.status === v) && (!state.week || weekStartOf(b.checkIn) === state.week);
+    });
     el.rows.innerHTML = '';
     var visible = {};
 
     if (!rows.length) {
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="12" class="booktable__empty">No upcoming bookings.</td>';
+      tr.innerHTML = '<td colspan="12" class="booktable__empty">No bookings in this week.</td>';
       el.rows.appendChild(tr);
       state.selected = {};
       updateBulk();
@@ -511,6 +534,7 @@
   }
 
   if (el.filter) el.filter.addEventListener('change', function () { if (state.data) paintRows(state.data.upcoming); });
+  if (el.week) el.week.addEventListener('change', function () { state.week = el.week.value; if (state.data) paintRows(state.data.upcoming); });
 
   el.rows.addEventListener('click', function (e) {
     var btn = e.target.closest('button[data-act]');

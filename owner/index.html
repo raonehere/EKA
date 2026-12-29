@@ -11,7 +11,7 @@
 <link rel="preload" href="../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/styles.css">
-<link rel="stylesheet" href="../assets/owner.css?v=10">
+<link rel="stylesheet" href="../assets/owner.css?v=11">
 </head>
 <body>
 
@@ -177,15 +177,20 @@
         <h2 class="h3">Week wise bookings</h2>
         <p class="panel__note" id="upcoming-note"></p>
       </div>
-      <p class="panel__note">Upcoming bookings grouped by check-in week, Monday to Sunday.</p>
-      <label class="field filter"><span class="field__label">Show</span>
-        <select id="filter-status">
-          <option value="">All bookings</option>
-          <option value="Pending payment">Not paid yet</option>
-          <option value="Payment review">Check payment</option>
-          <option value="Confirmed">Confirmed</option>
-        </select>
-      </label>
+      <p class="panel__note">Upcoming bookings by check-in week, Monday to Sunday.</p>
+      <div class="filters">
+        <label class="field"><span class="field__label">Week</span>
+          <select id="filter-week"></select>
+        </label>
+        <label class="field"><span class="field__label">Show</span>
+          <select id="filter-status">
+            <option value="">All bookings</option>
+            <option value="Pending payment">Not paid yet</option>
+            <option value="Payment review">Check payment</option>
+            <option value="Confirmed">Confirmed</option>
+          </select>
+        </label>
+      </div>
       <p class="panel__note">Edit check-in, check-out, nights, people or price / guest and the total and balance recalculate automatically. Price / guest fills the total for an event, so leave it blank until the price is agreed. Balance is always total minus advance. Blocked rows can be edited and cancelled here too.</p>
       <div class="bulkbar" id="bulkbar" hidden>
         <p><strong id="bulk-count">0</strong> selected</p>
@@ -238,6 +243,6 @@
 </footer>
 
 <script src="../assets/booking-config.js?v=8"></script>
-<script src="../assets/owner.js?v=19" defer></script>
+<script src="../assets/owner.js?v=20" defer></script>
 </body>
 </html>
