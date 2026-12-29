@@ -1663,7 +1663,6 @@ async function buildSummary(env) {
   const upcoming = bookings
     .filter(b => b.checkOut >= today && b.status !== 'Cancelled')
     .sort((a, b) => (a.checkIn < b.checkIn ? -1 : a.checkIn > b.checkIn ? 1 : a.name.localeCompare(b.name)))
-    .slice(0, 30)
     .map(b => ({
       reference: b.reference, name: b.name, phone: b.phone, type: b.type,
       checkIn: b.checkIn, checkOut: b.checkOut, nights: b.nights,

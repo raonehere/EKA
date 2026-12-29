@@ -345,6 +345,52 @@
     if (el.sumPaid) el.sumPaid.textContent = String(paid);
   }
 
+  /* Monday to Sunday, by check-in date. */
+  function weekStartOf(date) {
+    var d = new Date(date + 'T00:00:00Z');
+    var dow = d.getUTCDay();
+    return addDaysISO(date, dow === 0 ? -6 : 1 - dow);
+  }
+
+  function weekRange(start) {
+    var end = addDaysISO(start, 6);
+    var a = shortDay(start), b = shortDay(end);
+    if (start.slice(0, 4) !== end.slice(0, 4)) {
+      a += ' ' + start.slice(0, 4);
+      b += ' ' + end.slice(0, 4);
+    }
+    return a + ' – ' + b;
+  }
+
+  function weekName(start, today) {
+    if (!today) return '';
+    var current = weekStartOf(today);
+    if (start === current) return 'This week';
+    if (start === addDaysISO(current, 7)) return 'Next week';
+    if (start === addDaysISO(current, -7)) return 'Last week';
+    return '';
+  }
+
+  function weekSummary(rows) {
+    var guests = 0, tents = 0, total = 0, balance = 0;
+    rows.forEach(function (b) {
+      guests += (Number(b.guests) || 0) + (Number(b.children) || 0);
+      tents += Number(b.tents) || 0;
+      if (b.type !== 'Blocked' && Number(b.total)) {
+        total += Number(b.total);
+        balance += balanceOf(b);
+      }
+    });
+    var parts = [
+      rows.length + (rows.length === 1 ? ' booking' : ' bookings'),
+      guests + (guests === 1 ? ' guest' : ' guests'),
+      tents + (tents === 1 ? ' tent' : ' tents')
+    ];
+    if (total) parts.push('Total ' + rupees(total));
+    if (balance) parts.push('Balance ' + rupees(balance));
+    return parts.join(' · ');
+  }
+
   function paintRows(all) {
     var v = el.filter ? el.filter.value : '';
     var rows = all.filter(function (b) { return !v || b.status === v; });
@@ -353,7 +399,7 @@
 
     if (!rows.length) {
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td colspan="12" class="booktable__empty">No bookings in the next month.</td>';
+      tr.innerHTML = '<td colspan="12" class="booktable__empty">No upcoming bookings.</td>';
       el.rows.appendChild(tr);
       state.selected = {};
       updateBulk();
@@ -361,7 +407,7 @@
       return;
     }
 
-    rows.forEach(function (b) {
+    var appendRow = function (b) {
       visible[b.reference] = true;
       var row = document.createElement('tr');
       row.setAttribute('data-ref', b.reference);
@@ -421,6 +467,28 @@
           '<button class="chipbtn chipbtn--quiet" data-act="Cancelled" data-ref="' + escapeHTML(b.reference) + '">Cancel</button>' +
         '</td>';
       el.rows.appendChild(row);
+    };
+
+    var groups = {};
+    rows.forEach(function (b) {
+      var key = weekStartOf(b.checkIn);
+      (groups[key] = groups[key] || []).push(b);
+    });
+
+    var today = state.data && state.data.today;
+    Object.keys(groups).sort().forEach(function (start) {
+      var groupRows = groups[start];
+      var name = weekName(start, today);
+      var range = weekRange(start);
+      var head = document.createElement('tr');
+      head.className = 'week-row';
+      head.innerHTML = '<td colspan="12"><div class="week-row__inner">' +
+        '<span class="week-row__label">' + escapeHTML(name ? name + ' · ' : '') +
+        '<em>' + escapeHTML(range) + '</em></span>' +
+        '<span class="week-row__sum">' + escapeHTML(weekSummary(groupRows)) + '</span>' +
+        '</div></td>';
+      el.rows.appendChild(head);
+      groupRows.forEach(appendRow);
     });
 
     Object.keys(state.selected).forEach(function (reference) {

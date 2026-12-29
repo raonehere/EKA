@@ -11,7 +11,7 @@
 <link rel="preload" href="../assets/fonts/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../assets/styles.css">
-<link rel="stylesheet" href="../assets/owner.css?v=9">
+<link rel="stylesheet" href="../assets/owner.css?v=10">
 </head>
 <body>
 
@@ -157,7 +157,7 @@
     <section class="panel" id="block-panel">
       <div class="panel__head">
         <h2 class="h3">Reduce availability</h2>
-        <p class="panel__note">Took a booking somewhere else? Take A-frame tents off sale for those nights. Cancel the block in Next 30 days to give them back.</p>
+        <p class="panel__note">Took a booking somewhere else? Take A-frame tents off sale for those nights. Cancel the block in Week wise bookings to give them back.</p>
       </div>
       <form class="blockform" id="block-form">
         <label class="field"><span class="field__label">From</span><input class="field__input" type="date" id="block-in" required></label>
@@ -174,9 +174,10 @@
     <!-- upcoming -->
     <section class="panel">
       <div class="panel__head">
-        <h2 class="h3">Next 30 days</h2>
+        <h2 class="h3">Week wise bookings</h2>
         <p class="panel__note" id="upcoming-note"></p>
       </div>
+      <p class="panel__note">Upcoming bookings grouped by check-in week, Monday to Sunday.</p>
       <label class="field filter"><span class="field__label">Show</span>
         <select id="filter-status">
           <option value="">All bookings</option>
@@ -237,6 +238,6 @@
 </footer>
 
 <script src="../assets/booking-config.js?v=8"></script>
-<script src="../assets/owner.js?v=18" defer></script>
+<script src="../assets/owner.js?v=19" defer></script>
 </body>
 </html>
