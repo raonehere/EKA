@@ -400,22 +400,16 @@
   function paintWeekOptions(rows, today) {
     if (!el.week) return;
     var current = today ? weekStartOf(today) : '';
-    var first = current, last = current;
-    (rows || []).forEach(function (b) {
-      var start = weekStartOf(b.checkIn);
-      if (!first || start < first) first = start;
-      if (!last || start > last) last = start;
-    });
-    if (!first) { el.week.innerHTML = ''; return; }
-    /* Every week in the range, even if it has no bookings yet. Always show
-       at least the next four weeks after the current one. */
-    if (current) {
-      var minLast = addDaysISO(current, 28);
-      if (last < minLast) last = minLast;
+    if (!current) {
+      var starts = {};
+      (rows || []).forEach(function (b) { starts[weekStartOf(b.checkIn)] = true; });
+      current = Object.keys(starts).sort()[0] || '';
     }
+    if (!current) { el.week.innerHTML = ''; return; }
+    /* The current week and the next nine weeks. */
     var keys = [];
-    for (var d = first; d <= last; d = addDaysISO(d, 7)) keys.push(d);
-    if (!state.week || keys.indexOf(state.week) < 0) state.week = current || keys[0];
+    for (var i = 0; i < 10; i++) keys.push(addDaysISO(current, i * 7));
+    if (!state.week || keys.indexOf(state.week) < 0) state.week = current;
     el.week.innerHTML = keys.map(function (key) {
       return '<option value="' + escapeHTML(key) + '">' + escapeHTML(weekOptionLabel(key, today)) + '</option>';
     }).join('');
