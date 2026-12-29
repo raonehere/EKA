@@ -399,12 +399,23 @@
 
   function paintWeekOptions(rows, today) {
     if (!el.week) return;
-    var starts = {};
-    if (today) starts[weekStartOf(today)] = true;
-    (rows || []).forEach(function (b) { starts[weekStartOf(b.checkIn)] = true; });
-    var keys = Object.keys(starts).sort();
-    var current = today ? weekStartOf(today) : (keys[0] || '');
-    if (!state.week || !starts[state.week]) state.week = current;
+    var current = today ? weekStartOf(today) : '';
+    var first = current, last = current;
+    (rows || []).forEach(function (b) {
+      var start = weekStartOf(b.checkIn);
+      if (!first || start < first) first = start;
+      if (!last || start > last) last = start;
+    });
+    if (!first) { el.week.innerHTML = ''; return; }
+    /* Every week in the range, even if it has no bookings yet. Always show
+       at least the next four weeks after the current one. */
+    if (current) {
+      var minLast = addDaysISO(current, 28);
+      if (last < minLast) last = minLast;
+    }
+    var keys = [];
+    for (var d = first; d <= last; d = addDaysISO(d, 7)) keys.push(d);
+    if (!state.week || keys.indexOf(state.week) < 0) state.week = current || keys[0];
     el.week.innerHTML = keys.map(function (key) {
       return '<option value="' + escapeHTML(key) + '">' + escapeHTML(weekOptionLabel(key, today)) + '</option>';
     }).join('');
